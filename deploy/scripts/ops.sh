@@ -51,6 +51,30 @@ reload_or_revert() {
     echo "nginx -t failed: removing the new files" >&2; rm -f "$@"; nginx -t 2>&1 || true; exit 1; fi
 }
 
+# --- docker network subnet selection -------------------------------------------------------------------------------
+ip2int() { local a b c d; IFS=. read -r a b c d <<<"$1"; echo $(((a << 24) + (b << 16) + (c << 8) + d)); }
+cidr_range() { local ip="${1%/*}" bits="${1#*/}" lo size; lo=$(ip2int "$ip"); size=$((1 << (32 - bits))); lo=$((lo / size * size)); echo "$lo $((lo + size - 1))"; }
+overlaps() { local al ah bl bh; read -r al ah <<<"$(cidr_range "$1")"; read -r bl bh <<<"$(cidr_range "$2")"; [ "$al" -le "$bh" ] && [ "$bl" -le "$ah" ]; }
+# Every IPv4 range already in use on the host (routes and other docker networks), ignoring our own network.
+used_ranges() {
+  {
+    ip -4 route | awk '$1 ~ /^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+\/[0-9]+$/ {print $1 " " $0}' | grep -v -- "dev ${own_bridge:-none} " | awk '{print $1}'
+    for n in $(docker network ls --filter driver=bridge -q); do
+      [ "$(docker network inspect "$n" -f '{{.Name}}')" = ddotmail_net ] && continue
+      docker network inspect "$n" -f '{{range .IPAM.Config}}{{.Subnet}} {{end}}' | tr ' ' '\n'
+    done
+  } | grep -E '^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+/[0-9]+$' | sort -u
+}
+pick_subnet() {
+  local c u free
+  for c in 172.29.0.0/16 $(seq -f '10.89.%g.0/24' 1 80); do
+    free=1
+    while read -r u; do [ -n "$u" ] && overlaps "$c" "$u" && { free=0; break; }; done < <(used_ranges)
+    [ "$free" = 1 ] && { echo "$c"; return 0; }
+  done
+  return 1
+}
+
 case "$verb" in
 status)
   echo "== time"; date -u +%FT%TZ
@@ -145,6 +169,21 @@ ENV
     if ss -ltn | awk '$4 ~ /:45[01][0-9]$/' | grep -q .; then
       echo "a port in 4500-4519 is already in use; stopping" >&2; ss -ltn | awk '$4 ~ /:45[01][0-9]$/'; exit 1
     fi
+  fi
+  # Containers on ddotmail_net timed out when another bridge on the host already used 172.29.0.0/16. Pick a range that no other
+  # route or docker network uses, record it once in deploy/.env, and recreate only our own network if its range differs.
+  if [ -z "$(val DDOTMAIL_SUBNET)" ]; then
+    own_bridge=""
+    id="$(docker network inspect ddotmail_net -f '{{.Id}}' 2>/dev/null || true)"; [ -n "$id" ] && own_bridge="br-${id:0:12}"
+    want="$(pick_subnet)" || { echo "no free subnet found" >&2; exit 1; }
+    printf 'DDOTMAIL_SUBNET=%s\n' "$want" >> deploy/.env
+    echo "network range chosen: $want"
+  fi
+  want="$(val DDOTMAIL_SUBNET)"
+  cur="$(docker network inspect ddotmail_net -f '{{range .IPAM.Config}}{{.Subnet}}{{end}}' 2>/dev/null || true)"
+  if [ -n "$cur" ] && [ "$cur" != "$want" ]; then
+    echo "recreating ddotmail_net ($cur -> $want); containers are recreated, volumes are kept"
+    C down --remove-orphans
   fi
   C pull postgres redis api
   C up -d postgres redis

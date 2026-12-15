@@ -28,7 +28,9 @@ describe('production compose file (coexistence with the shared host)', () => {
   it('uses the reserved project, network, subnet and prefixes', () => {
     expect(compose.name).toBe('ddotmail');
     expect(compose.networks.ddotmail_net!.name).toBe('ddotmail_net');
-    expect(compose.networks.ddotmail_net!.ipam.config[0]!.subnet).toBe('172.29.0.0/16');
+    expect(compose.networks.ddotmail_net!.ipam.config[0]!.subnet).toContain(
+      '${DDOTMAIL_SUBNET:-172.29.0.0/16}',
+    );
     for (const [, v] of Object.entries(compose.volumes)) expect(v.name).toMatch(/^ddotmail_/);
     for (const [name, s] of services) expect(s.container_name, name).toMatch(/^ddotmail-/);
   });
