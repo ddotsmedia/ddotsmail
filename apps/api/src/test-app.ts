@@ -6,6 +6,9 @@ import { createTestDb, type TestDb } from '@ddotmail/db/testing';
 import { AppModule } from './app.module.js';
 import type { AuthMailer } from './auth/auth.js';
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export type Json = any;
+
 const ORIGIN = 'http://localhost:4501';
 
 export type TestApp = {
@@ -21,7 +24,7 @@ export type TestApp = {
     method: 'GET' | 'POST' | 'DELETE' | 'PATCH',
     url: string,
     payload?: object,
-  ): Promise<{ status: number; body: any }>;
+  ): Promise<{ status: number; body: Json }>;
 };
 
 /** Boots the real app against a throwaway Postgres; mail is captured, never sent. */
