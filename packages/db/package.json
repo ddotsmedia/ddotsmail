@@ -20,7 +20,8 @@
     "lint": "eslint src",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "db:generate": "drizzle-kit generate"
+    "db:generate": "drizzle-kit generate",
+    "migrate": "node dist/migrate-cli.js"
   },
   "dependencies": {
     "@opentelemetry/api": "^1.10.0",
@@ -30,5 +31,9 @@
   "devDependencies": {
     "@types/pg": "^8.23.1",
     "drizzle-kit": "^0.31.11"
-  }
+  },
+  "files": [
+    "dist",
+    "drizzle"
+  ]
 }

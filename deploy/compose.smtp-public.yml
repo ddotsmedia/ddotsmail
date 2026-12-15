@@ -1,0 +1,10 @@
+# Publishes the SMTP gateway on the public interface. DO NOT USE until the owner has approved:
+#   1. the UFW rules for 465 and 587 (deploy/RUNBOOK.md, step "Open SMTP ports"),
+#   2. a valid certificate for smtp.<domain> in SMTP_CERT_DIR.
+# Docker-published ports bypass UFW, so merely adding this file opens the ports to the internet.
+# Usage: docker compose -p ddotmail --env-file deploy/.env -f deploy/compose.prod.yml -f deploy/compose.smtp-public.yml up -d gateway
+services:
+  gateway:
+    ports:
+      - '587:4504' # STARTTLS submission
+      - '465:4505' # implicit TLS submission

@@ -21,3 +21,4 @@ export {
   lte,
   gte,
 } from 'drizzle-orm';
+export * from './migrate-status.js';
