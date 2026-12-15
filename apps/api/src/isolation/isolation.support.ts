@@ -66,7 +66,6 @@ export async function runIsolation(t: TestApp, a: Tenant, b: Tenant): Promise<Vi
 
   for (const r of routes) {
     const key = `${r.method} ${r.path}`;
-    const write = r.method !== 'GET';
     const needsBody = ['POST', 'PUT', 'PATCH'].includes(r.method);
     const body = needsBody ? SAMPLE_BODIES[key] : undefined;
     if (needsBody && !body) {
