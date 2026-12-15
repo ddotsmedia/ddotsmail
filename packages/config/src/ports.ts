@@ -6,6 +6,8 @@ export const PORTS = {
   worker: 4503,
   smtpSubmission: 4504,
   smtpTls: 4505,
+  /** Receive-only bounce listener in the worker (public 25 in production through an override). */
+  bounceMx: 4506,
   postgres: 4510,
   redis: 4511,
   mailpitSmtp: 4512,

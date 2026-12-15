@@ -100,7 +100,27 @@ Never restart nginx and never edit another site's file. Rollback: delete the one
 
 ## 8. DNS (after the domain is bought)
 
-`A` records for `api`, `app`, `docs` and `smtp` to 194.164.151.202, **DNS only** (no CDN proxy for `smtp`). Then add each sending customer's SPF, DKIM and return-path records from the dashboard's Domains page. Optional: reverse DNS for the host to `smtp.<domain>` in the hosting panel.
+`A` records for `api`, `app`, `docs` and `smtp` to 194.164.151.202, **DNS only** (no CDN proxy for `smtp`). Then add each sending customer's SPF, DKIM and return-path records from the dashboard's Domains page. Reverse DNS for the host must be `mail.<domain>` for direct delivery (section 8b).
+
+## 8b. Direct delivery (no third-party provider)
+
+DdotsMail delivers mail itself: the worker looks up each recipient domain's MX, connects on port 25 with EHLO `MAIL_HOSTNAME` (default `mail.<domain>`), uses STARTTLS when offered, DKIM-signs with the sending domain's key, and sets a signed per-recipient Return-Path at `BOUNCE_DOMAIN` (default `bounces.<domain>`). Provider keys (Resend, SES, SendGrid, SMTP relay) are optional fallbacks only. Set `DIRECT_DELIVERY=false` to turn it off.
+
+Checks and setup, all through GitHub Actions:
+
+1. `vps-status` report `mailcheck` (read-only): outbound 25, PTR, blocklists, public DNS records.
+2. At the hosting provider (IONOS for 194.164.151.202): ask for outbound port 25 to be unblocked, and set reverse DNS (PTR) of the IP to `mail.<domain>`.
+3. `vps-mail` action `dkim-init` (YES): creates `/opt/ddotmail/dkim/<domain>.pem` once and prints the `ddotmail._domainkey.<domain>` TXT record for the platform's own mail (account emails).
+4. DNS for the platform domain:
+   - `mail.<domain>` A 194.164.151.202 (must match the PTR)
+   - `spf.<domain>` TXT `v=spf1 ip4:194.164.151.202 -all` (customer domains include it)
+   - `<domain>` TXT `v=spf1 ip4:194.164.151.202 include:<mailbox host> -all`
+   - `bounces.<domain>` MX 10 `mail.<domain>` and TXT `v=spf1 ip4:194.164.151.202 -all`
+   - `_dmarc.<domain>` TXT `v=DMARC1; p=quarantine; rua=mailto:dmarc@<domain>; adkim=s; aspf=r`
+   - `ddotmail._domainkey.<domain>` TXT from step 3
+   - `<domain>` MX of a mailbox host for `support@`, `dmarc@` (DdotsMail does not host mailboxes)
+5. **APPROVAL**: `vps-mail` action `bounce-open` adds `ufw allow 25/tcp comment 'ddotmail bounces'` and publishes the worker's bounce listener on 25 (`compose.bounce-public.yml`). It refuses if anything else listens on 25. Rollback: `bounce-close`. Without it, synchronous rejections are still recorded and suppressed; only later bounce emails and complaints are missed.
+6. Warm up: new IPs get throttled; per-domain caps are built in (`DIRECT_PER_DOMAIN_PER_MINUTE`, tighter for Gmail/Outlook/Yahoo/iCloud). Register the IP with Google Postmaster Tools and Microsoft SNDS/JMRP, and Yahoo CFL with `fbl@bounces.<domain>`.
 
 ## 9. SMTP gateway (public ports)
 

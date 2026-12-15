@@ -18,9 +18,15 @@
     "@ddotmail/providers": "workspace:*",
     "@ddotmail/shared": "workspace:*",
     "bullmq": "^6.7.14",
-    "ioredis": "^6.2.0"
+    "ioredis": "^6.2.0",
+    "smtp-server": "^3.21.12"
   },
   "files": [
     "dist"
-  ]
+  ],
+  "devDependencies": {
+    "@types/smtp-server": "^3.5.13",
+    "nodemailer": "^10.6.7",
+    "@types/nodemailer": "^8.0.2"
+  }
 }

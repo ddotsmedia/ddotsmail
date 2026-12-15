@@ -1,4 +1,5 @@
 import type { Server } from 'node:http';
+import { createBounceMx } from './bounce-mx.js';
 import { createDb, createPool, sql, type Db } from '@ddotmail/db';
 import {
   CircuitBreaker,
@@ -17,8 +18,14 @@ import {
   systemDnsResolver,
   sweepStuck,
   evaluateAbuse,
+  createDirectDeps,
 } from '@ddotmail/engine';
 import {
+  BIG_RECEIVER_LIMITS,
+  DirectMxAdapter,
+  DomainLimiter,
+  type DirectResolver,
+  type DkimKey,
   ResendAdapter,
   SendGridAdapter,
   SesAdapter,
@@ -40,6 +47,20 @@ export type WorkerConfig = {
     configurationSet?: string;
   };
   smtpRelay?: { host: string; port: number; secure: boolean; user?: string; pass?: string };
+  /** Own delivery straight to recipient MX hosts; the default provider. */
+  direct?: {
+    ehloName: string;
+    bounceDomain: string;
+    requireTls?: boolean;
+    perDomainPerMinute?: number;
+    platformDkim?: DkimKey;
+    /** Test hooks. */
+    resolver?: DirectResolver;
+    port?: number;
+    allowPrivateTargets?: boolean;
+  };
+  /** Receive-only SMTP listener for DSN bounces and complaints at the bounce domain. */
+  bounceMx?: { port: number; host: string; tls?: { key: Buffer | string; cert: Buffer | string } };
   /** Priority order of the configured providers. */
   providerOrder?: string[];
   /** Used to open sealed webhook signing secrets; must equal the API's AUTH_SECRET. */
@@ -79,12 +100,13 @@ export type ProviderConfig = Pick<
   | 'smtpRelay'
   | 'providerOrder'
   | 'provider'
->;
+> & { directAdapter?: ProviderAdapter };
 
 /** Builds the sending provider: one adapter, or a router when several are configured. */
 export function chooseProvider(c: ProviderConfig): ProviderAdapter {
   if (c.provider) return c.provider;
   const built: Record<string, ProviderAdapter | undefined> = {
+    direct: c.directAdapter,
     resend: c.resendApiKey ? new ResendAdapter({ apiKey: c.resendApiKey }) : undefined,
     ses: c.ses ? new SesAdapter(c.ses) : undefined,
     sendgrid: c.sendgridApiKey ? new SendGridAdapter({ apiKey: c.sendgridApiKey }) : undefined,
@@ -99,7 +121,9 @@ export function chooseProvider(c: ProviderConfig): ProviderAdapter {
         })
       : undefined,
   };
-  const order = c.providerOrder ?? ['resend', 'ses', 'sendgrid', 'smtp'];
+  let order = c.providerOrder ?? ['direct', 'resend', 'ses', 'sendgrid', 'smtp'];
+  // Own delivery goes first unless PROVIDER_ORDER places it explicitly (older .env files omit it).
+  if (built.direct && !order.includes('direct')) order = ['direct', ...order];
   const unknown = order.filter((n) => !(n in built));
   if (unknown.length) throw new Error(`Unknown provider in PROVIDER_ORDER: ${unknown.join(', ')}`);
   const chosen = order.map((n) => built[n]).filter((p): p is ProviderAdapter => !!p);
@@ -109,7 +133,7 @@ export function chooseProvider(c: ProviderConfig): ProviderAdapter {
     return new ProviderRouter(chosen, { breaker: { failureThreshold: 3, windowMs: 10 * 60_000 } });
   if (c.production)
     throw new Error(
-      'At least one provider (RESEND_API_KEY, SES_*, SENDGRID_API_KEY or SMTP_RELAY_HOST) is required in production',
+      'No sending provider: enable DIRECT_DELIVERY (and keep "direct" in PROVIDER_ORDER) or configure a fallback provider',
     );
   return devSimulator;
 }
@@ -117,13 +141,49 @@ export function chooseProvider(c: ProviderConfig): ProviderAdapter {
 export type RunningWorker = {
   db: Db;
   ready(): Promise<{ db: boolean; redis: boolean }>;
+  /** Port the bounce listener is bound to, when it runs. */
+  bouncePort(): number | undefined;
   stop(): Promise<void>;
 };
 
 export async function startWorker(c: WorkerConfig): Promise<RunningWorker> {
-  const provider = chooseProvider(c);
   const pool = createPool(c.databaseAdminUrl, 10);
   const db = createDb(pool);
+  const direct = c.direct
+    ? new DirectMxAdapter({
+        ehloName: c.direct.ehloName,
+        ...createDirectDeps({
+          db,
+          authSecret: c.authSecret,
+          bounceDomain: c.direct.bounceDomain,
+          platformDkim: c.direct.platformDkim,
+        }),
+        requireTls: c.direct.requireTls,
+        limiter: new DomainLimiter({
+          perMinute: c.direct.perDomainPerMinute,
+          overrides: BIG_RECEIVER_LIMITS,
+        }),
+        resolver: c.direct.resolver,
+        port: c.direct.port,
+        allowPrivateTargets: c.direct.allowPrivateTargets,
+      })
+    : undefined;
+  const provider = chooseProvider({ ...c, directAdapter: direct });
+  let bounceServer: ReturnType<typeof createBounceMx> | undefined;
+  if (c.bounceMx && c.direct) {
+    bounceServer = createBounceMx({
+      db,
+      secret: c.authSecret,
+      bounceDomain: c.direct.bounceDomain,
+      hostname: c.direct.ehloName,
+      tls: c.bounceMx.tls,
+    });
+    bounceServer.on('error', (e: Error) =>
+      console.error('[worker] bounce listener error:', e.message),
+    );
+    const srv = bounceServer;
+    await new Promise<void>((res) => srv.listen(c.bounceMx!.port, c.bounceMx!.host, () => res()));
+  }
   const conn = createRedis(c.redisUrl);
   const queueConn = createRedis(c.redisUrl);
   const queue = createSendQueue(queueConn);
@@ -180,8 +240,13 @@ export async function startWorker(c: WorkerConfig): Promise<RunningWorker> {
       ]);
       return { db: d, redis: r };
     },
+    bouncePort() {
+      const a = bounceServer?.server.address();
+      return a && typeof a === 'object' ? a.port : undefined;
+    },
     async stop() {
       timers.forEach(clearInterval);
+      if (bounceServer) await new Promise<void>((res) => bounceServer!.close(() => res()));
       await worker.close();
       await queue.close();
       conn.disconnect();

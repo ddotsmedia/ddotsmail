@@ -14,3 +14,5 @@ export * from './router.js';
 export * from './reconcile.js';
 export * from './billing/index.js';
 export * from './abuse/index.js';
+export * from './bounces/index.js';
+export * from './direct.js';
