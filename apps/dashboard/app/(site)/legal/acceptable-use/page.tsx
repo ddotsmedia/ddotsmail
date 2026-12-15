@@ -1,19 +1,28 @@
 import type { Metadata } from 'next';
+import { pageMetadata } from '../../../../lib/seo';
 import { SitePage, siteContext } from '../../../../components/site-chrome';
 import { LegalDraftNotice } from '../../../../components/legal-draft';
 import { contactEmail } from '../../../../lib/public-pages';
 import s from '../../../landing.module.css';
 
-export const metadata: Metadata = {
-  title: 'Acceptable use policy · DdotsMail',
+export const metadata: Metadata = pageMetadata({
+  path: '/legal/acceptable-use',
+  title: 'Acceptable use policy',
   description: 'What you may and may not send with DdotsMail.',
-};
+});
+// Static HTML, cached at the edge for an hour and refreshed in the background.
+export const revalidate = 3600;
 
-export default async function AcceptableUse() {
-  const { links } = await siteContext();
+export default function AcceptableUse() {
+  const { links } = siteContext();
   const email = contactEmail(links.base);
   return (
-    <SitePage eyebrow="Legal" title="Acceptable use policy" lede="Last updated: [date]">
+    <SitePage
+      path="/legal/acceptable-use"
+      eyebrow="Legal"
+      title="Acceptable use policy"
+      lede="Last updated: [date]"
+    >
       <div className={s.prose}>
         <LegalDraftNotice />
         <p>

@@ -310,7 +310,7 @@ nginx-ssl)
   ;;
 
 nginx-root)
-  # The bare domain serves the dashboard; www and admin redirect (302) to it. app.<domain> keeps working. Own certificate.
+  # The bare domain serves the dashboard; www and admin redirect (301) to it. app.<domain> keeps working. Own certificate.
   # Only names that resolve to this host are served. Other sites' status codes are recorded before and after.
   need_env; d="$(nginx_dir)"; dom="$(domain)"; tmp="$(mktemp -d)"; names=()
   appip="$(getent ahostsv4 "app.$dom" | awk 'NR==1{print $1}')"
@@ -329,7 +329,7 @@ server {
     listen 80;
     server_name $sn;
     location /.well-known/acme-challenge/ { root $acme_root; }
-    location / { return 302 https://$dom\$request_uri; }
+    location / { return 301 https://$dom\$request_uri; }
 }
 ROOTHTTP
   put_ours "$d/ddotmail-root-http.conf" "$tmp/ddotmail-root-http.conf"
@@ -347,7 +347,7 @@ server {
     ssl_certificate_key /etc/letsencrypt/live/ddotmail-root/privkey.pem;
     client_max_body_size 1m;
     server_tokens off;
-    add_header Strict-Transport-Security "max-age=31536000" always;
+    add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
     location / {
         proxy_pass http://127.0.0.1:4500;
         proxy_http_version 1.1;
@@ -367,7 +367,7 @@ server {
     ssl_certificate     /etc/letsencrypt/live/ddotmail-root/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/ddotmail-root/privkey.pem;
     server_tokens off;
-    location / { return 302 https://$dom\$request_uri; }
+    location / { return 301 https://$dom\$request_uri; }
 }
 ROOTSSL2
   fi

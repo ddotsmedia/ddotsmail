@@ -1,11 +1,16 @@
 import type { Metadata } from 'next';
+import { pageMetadata } from '../../../lib/seo';
 import { SitePage } from '../../../components/site-chrome';
 import s from '../../landing.module.css';
 
-export const metadata: Metadata = {
-  title: 'Changelog · DdotsMail',
-  description: 'New features and improvements in DdotsMail.',
-};
+export const metadata: Metadata = pageMetadata({
+  path: '/changelog',
+  title: 'Changelog',
+  description:
+    'New features and improvements in DdotsMail, the transactional email API for developers.',
+});
+// Static HTML, cached at the edge for an hour and refreshed in the background.
+export const revalidate = 3600;
 
 /** Newest first. Add an entry for each release that customers can notice. */
 const entries: { date: string; title: string; items: string[] }[] = [
@@ -36,6 +41,7 @@ const entries: { date: string; title: string; items: string[] }[] = [
 export default function Changelog() {
   return (
     <SitePage
+      path="/changelog"
       eyebrow="Changelog"
       title="What’s new in DdotsMail."
       lede="Product updates, newest first."

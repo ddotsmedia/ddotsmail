@@ -13,6 +13,33 @@ test('every public page renders with a heading and the shared footer', async ({ 
   await page.goto('/status');
   await expect(page.getByText('Email API', { exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'All systems operational.' })).toBeVisible();
+  await expect(page.locator('#content').getByText('Documentation', { exact: true })).toBeVisible();
   const sitemap = await page.request.get('/sitemap.xml');
-  expect(await sitemap.text()).toContain('/legal/terms');
+  expect(await sitemap.text()).toContain('https://ddotsmail.com/legal/terms');
+});
+
+test('pages carry canonical, Open Graph and structured data; aliases redirect to the bare domain', async ({
+  page,
+}) => {
+  await page.goto('/pricing');
+  await expect(page.locator('link[rel=canonical]')).toHaveAttribute(
+    'href',
+    'https://ddotsmail.com/pricing',
+  );
+  await expect(page.locator('meta[property="og:image"]')).toHaveCount(1);
+  const ld = await page.locator('script[type="application/ld+json"]').textContent();
+  expect(ld).toContain('"FAQPage"');
+  const img = await page.request.get('/opengraph-image');
+  expect(img.headers()['content-type']).toBe('image/png');
+  const alias = await page.request.get('/features', {
+    headers: { host: 'app.ddotsmail.com' },
+    maxRedirects: 0,
+  });
+  expect(alias.status()).toBe(301);
+  expect(alias.headers().location).toBe('https://ddotsmail.com/features');
+  const docs = await page.request.get('/docs/quickstart.html');
+  expect(await docs.text()).toContain(
+    'rel="canonical" href="https://ddotsmail.com/docs/quickstart.html"',
+  );
+  expect((await page.request.get('/.well-known/security.txt')).status()).toBe(200);
 });
