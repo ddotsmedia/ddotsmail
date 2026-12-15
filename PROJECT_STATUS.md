@@ -85,3 +85,4 @@ Versions: latest stable; TS 7 / NestJS 12 fall back to TS 6 / NestJS 11 only if 
 - ops.sh: nginx_dir no longer fails intermittently (pipefail + grep -q SIGPIPE); wait 2s after reload before probing. VPS state 2026-12-15: v0.1.1 deployed healthy, certs issued, port-80 blocks live, HTTPS blocks pending.
 - nginx-ssl: host nginx is older (no 'http2 on'); templates use 'listen 443 ssl http2' (PR 15)
 - vps-status 'sites' report: read-only probe of other live sites (names + codes) (PR 16)
+- vps-web step nginx-root: root/www/admin names get 302 to app + own cert, other-site snapshot before/after (PR 17)

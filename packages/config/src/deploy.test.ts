@@ -192,6 +192,7 @@ describe('image size discipline', () => {
       'nginx-http',
       'certs',
       'nginx-ssl',
+      'nginx-root',
       'smtp-open',
       'smtp-close',
     ])
