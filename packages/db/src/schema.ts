@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import {
+  bigint,
   boolean,
   customType,
   foreignKey,
@@ -278,10 +279,181 @@ export const auditLogs = pgTable(
 
 /** Tables protected by org-id RLS (organizations is special-cased by id). */
 export const TENANT_TABLES = [
+  'idempotency_keys',
+  'email_messages',
+  'email_recipients',
+  'email_events',
+  'outbox_events',
   'memberships',
   'invitations',
   'projects',
   'environments',
   'api_keys',
   'audit_logs',
+] as const;
+
+/* ---------- Email engine (RLS on organization_id) ---------- */
+
+export const idempotencyKeys = pgTable(
+  'idempotency_keys',
+  {
+    id: id(),
+    organizationId: uuid('organization_id').notNull(),
+    projectId: uuid('project_id').notNull(),
+    key: text('key').notNull(),
+    requestHash: text('request_hash').notNull(),
+    responseStatus: integer('response_status'),
+    responseBody: jsonb('response_body'),
+    messageId: uuid('message_id'),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.organizationId, t.projectId],
+      foreignColumns: [projects.organizationId, projects.id],
+      name: 'idempotency_keys_org_project_fk',
+    }).onDelete('cascade'),
+    unique('idempotency_keys_project_key_uq').on(t.projectId, t.key),
+    index('idempotency_keys_expires_idx').on(t.expiresAt),
+  ],
+);
+
+export const emailMessages = pgTable(
+  'email_messages',
+  {
+    id: id(),
+    organizationId: uuid('organization_id').notNull(),
+    projectId: uuid('project_id').notNull(),
+    environmentId: uuid('environment_id').notNull(),
+    source: text('source').notNull().default('api'),
+    stream: text('stream').notNull().default('transactional'),
+    fromAddress: text('from_address').notNull(),
+    replyTo: text('reply_to').array(),
+    subject: text('subject').notNull(),
+    html: text('html'),
+    text: text('text'),
+    headers: jsonb('headers')
+      .notNull()
+      .default(sql`'{}'::jsonb`),
+    tags: jsonb('tags')
+      .notNull()
+      .default(sql`'[]'::jsonb`),
+    apiKeyId: uuid('api_key_id').references(() => apiKeys.id, { onDelete: 'set null' }),
+    scheduledAt: timestamp('scheduled_at', { withTimezone: true }),
+    status: text('status').notNull().default('accepted'),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.organizationId, t.projectId],
+      foreignColumns: [projects.organizationId, projects.id],
+      name: 'email_messages_org_project_fk',
+    }).onDelete('cascade'),
+    foreignKey({
+      columns: [t.organizationId, t.environmentId],
+      foreignColumns: [environments.organizationId, environments.id],
+      name: 'email_messages_org_env_fk',
+    }).onDelete('cascade'),
+    unique('email_messages_org_id_uq').on(t.organizationId, t.id),
+    index('email_messages_env_created_idx').on(t.environmentId, t.createdAt),
+    index('email_messages_org_status_idx').on(t.organizationId, t.status, t.createdAt),
+  ],
+);
+
+export const emailRecipients = pgTable(
+  'email_recipients',
+  {
+    id: id(),
+    organizationId: uuid('organization_id').notNull(),
+    messageId: uuid('message_id').notNull(),
+    type: text('type').notNull(),
+    address: text('address').notNull(),
+    state: text('state').notNull().default('queued'),
+    providerMessageId: text('provider_message_id'),
+    bounceType: text('bounce_type'),
+    attemptCount: integer('attempt_count').notNull().default(0),
+    nextAttemptAt: timestamp('next_attempt_at', { withTimezone: true }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.organizationId, t.messageId],
+      foreignColumns: [emailMessages.organizationId, emailMessages.id],
+      name: 'email_recipients_org_message_fk',
+    }).onDelete('cascade'),
+    unique('email_recipients_org_id_uq').on(t.organizationId, t.id),
+    index('email_recipients_message_idx').on(t.messageId),
+    index('email_recipients_org_address_idx').on(t.organizationId, t.address),
+  ],
+);
+
+export const emailEvents = pgTable(
+  'email_events',
+  {
+    id: id(),
+    seq: bigint('seq', { mode: 'number' }).generatedAlwaysAsIdentity(),
+    organizationId: uuid('organization_id').notNull(),
+    projectId: uuid('project_id').notNull(),
+    environmentId: uuid('environment_id').notNull(),
+    messageId: uuid('message_id').notNull(),
+    recipientId: uuid('recipient_id').notNull(),
+    type: text('type').notNull(),
+    occurredAt: timestamp('occurred_at', { withTimezone: true }).notNull().defaultNow(),
+    source: text('source').notNull().default('internal'),
+    provider: text('provider'),
+    providerEventId: text('provider_event_id'),
+    payload: jsonb('payload')
+      .notNull()
+      .default(sql`'{}'::jsonb`),
+    dedupeKey: text('dedupe_key').notNull(),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.organizationId, t.recipientId],
+      foreignColumns: [emailRecipients.organizationId, emailRecipients.id],
+      name: 'email_events_org_recipient_fk',
+    }).onDelete('cascade'),
+    uniqueIndex('email_events_dedupe_uq').on(t.dedupeKey),
+    index('email_events_message_idx').on(t.messageId, t.seq),
+    index('email_events_env_occurred_idx').on(t.environmentId, t.occurredAt),
+  ],
+);
+
+export const outboxEvents = pgTable(
+  'outbox_events',
+  {
+    id: id(),
+    organizationId: uuid('organization_id').notNull(),
+    aggregateType: text('aggregate_type').notNull(),
+    aggregateId: uuid('aggregate_id').notNull(),
+    topic: text('topic').notNull(),
+    payload: jsonb('payload')
+      .notNull()
+      .default(sql`'{}'::jsonb`),
+    availableAt: timestamp('available_at', { withTimezone: true }).notNull().defaultNow(),
+    dispatchedAt: timestamp('dispatched_at', { withTimezone: true }),
+    attempts: integer('attempts').notNull().default(0),
+    lastError: text('last_error'),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index('outbox_events_pending_idx')
+      .on(t.availableAt)
+      .where(sql`dispatched_at is null`),
+    index('outbox_events_org_idx').on(t.organizationId),
+  ],
+);
+
+export const RECIPIENT_STATES = [
+  'queued',
+  'sending',
+  'sent',
+  'delivered',
+  'bounced',
+  'complained',
+  'suppressed',
+  'failed',
+  'deferred',
 ] as const;

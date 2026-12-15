@@ -7,6 +7,9 @@ import { AuditController } from './audit/audit.controller.js';
 import { KeysController } from './keys/keys.controller.js';
 import { WhoamiController } from './keys/whoami.controller.js';
 import { KEY_PEPPER } from './keys/tokens.js';
+import { APP_FILTER } from '@nestjs/core';
+import { ProblemFilter } from './access/problem.filter.js';
+import { EmailsController } from './email/emails.controller.js';
 import { RouteRegistry } from './access/route-registry.js';
 import { OrgsController } from './orgs/orgs.controller.js';
 import { ProjectsController } from './orgs/projects.controller.js';
@@ -24,10 +27,12 @@ export class AppModule {
         KeysController,
         WhoamiController,
         AuditController,
+        EmailsController,
         ...extraControllers,
       ],
       providers: [
         { provide: APP_GUARD, useClass: AccessGuard },
+        { provide: APP_FILTER, useClass: ProblemFilter },
         {
           provide: KEY_PEPPER,
           useValue: createHmac('sha256', auth.secret)

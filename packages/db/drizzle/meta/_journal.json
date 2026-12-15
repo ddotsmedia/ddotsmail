@@ -29,6 +29,20 @@
       "when": 1797320272080,
       "tag": "0003_api_key_lookup",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797321115887,
+      "tag": "0004_motionless_banshee",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797321116620,
+      "tag": "0005_email_rls",
+      "breakpoints": true
     }
   ]
 }

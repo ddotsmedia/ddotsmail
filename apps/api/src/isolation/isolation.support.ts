@@ -6,12 +6,19 @@ import type { Json, TestApp } from '../test-app.js';
 export type Tenant = {
   cookie: string;
   userId: string;
-  ids: { orgId: string; projectId: string; environmentId: string; keyId: string };
+  ids: {
+    orgId: string;
+    projectId: string;
+    environmentId: string;
+    keyId: string;
+    messageId: string;
+  };
   token: string;
 };
 
 /** Sample bodies for write routes, keyed "METHOD /path". A missing entry fails the suite on purpose. */
 export const SAMPLE_BODIES: Record<string, object> = {
+  'POST /v1/emails': { from: 'a@iso.dev', to: ['x@example.com'], subject: 's', text: 't' },
   'POST /v1/orgs': { name: 'Iso', slug: 'iso-sample' },
   'POST /v1/orgs/:orgId/projects': { name: 'N', slug: 'n-sample' },
   'POST /v1/orgs/:orgId/projects/:projectId/environments': { name: 'sample-env' },
@@ -34,12 +41,24 @@ export async function seedTenant(t: TestApp, label: string): Promise<Tenant> {
     cookie,
     'POST',
     `/v1/orgs/${orgId}/projects/${projectId}/environments/${environmentId}/keys`,
-    { name: 'k', scopes: ['emails:send'] },
+    { name: 'k', scopes: ['emails:send', 'emails:read'] },
   );
+  const sent = await t.app.inject({
+    method: 'POST',
+    url: '/v1/emails',
+    payload: {
+      from: 'a@iso.dev',
+      to: [`rcpt@${label}.example.com`],
+      subject: `secret-${label}`,
+      text: 'x',
+    },
+    headers: { authorization: `Bearer ${key.body.data.token}` },
+  });
+  const messageId = sent.json().data.id as string;
   return {
     cookie,
     userId,
-    ids: { orgId, projectId, environmentId, keyId: key.body.data.id },
+    ids: { orgId, projectId, environmentId, keyId: key.body.data.id, messageId },
     token: key.body.data.token,
   };
 }
@@ -92,7 +111,10 @@ export async function runIsolation(t: TestApp, a: Tenant, b: Tenant): Promise<Vi
     // 2. swap each path param for b's id.
     for (const param of Object.keys(a.ids) as (keyof Tenant['ids'])[]) {
       if (!r.path.includes(`:${param}`)) continue;
-      const res = await send({ ...a.ids, [param]: b.ids[param] }, a.cookie);
+      const res = await send(
+        { ...a.ids, [param]: b.ids[param] },
+        r.rule!.kind === 'apikey' ? a.token : a.cookie,
+      );
       if (res.status >= 200 && res.status < 300)
         violations.push(`${key}: ${param}=B returned ${res.status}`);
       for (const id of leaks(res.body))
