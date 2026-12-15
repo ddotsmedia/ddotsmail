@@ -91,3 +91,4 @@ Versions: latest stable; TS 7 / NestJS 12 fall back to TS 6 / NestJS 11 only if 
 - vps-account workflow (verify-first): verifies the only account while no mail provider exists; refuses with 2+ accounts (PR 21)
 - vps-status 'diag': read-only routing diagnosis (abh.best catch-all, SNI tests, public resolvers) (PR 20)
 - Public landing page at / (hero, features, code sample, pricing, CTA, footer); app pages moved to an (app) route group, URLs unchanged; /sign-in?mode=sign-up opens sign-up. Dashboard lint/typecheck/test/build pass. No nginx change needed (root already proxies to the dashboard).
+- Brand renamed to DdotsMail in user-facing text (site, dashboard, docs, emails, SMTP banner, 2FA issuer, API title, SDK descriptions, ops comments). Technical ids (packages, images, env vars, DB, compose, SDK class names, headers, alert/metric names) unchanged. Lint/typecheck/build pass; tests pass except db migrate-cli (same failure on main, local Postgres auth).

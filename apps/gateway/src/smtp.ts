@@ -65,7 +65,7 @@ export function createSmtpServer(d: SmtpDeps): SMTPServer {
     key: d.tls.key,
     cert: d.tls.cert,
     name: d.hostname ?? 'smtp',
-    banner: 'DdotMail ESMTP',
+    banner: 'DdotsMail ESMTP',
     authMethods: ['PLAIN', 'LOGIN'],
     authOptional: false,
     allowInsecureAuth: false,

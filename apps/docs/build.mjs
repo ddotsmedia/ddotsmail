@@ -32,7 +32,7 @@ const NAV = [
 
 const page = (slug, title, body) => `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${esc(title)} · DdotMail docs</title>
+<title>${esc(title)} · DdotsMail docs</title>
 <style>
 body{font:16px/1.6 system-ui,sans-serif;margin:0;display:flex;color:#1b1f24}
 nav{width:15rem;padding:1.5rem;border-right:1px solid #e3e6ea;min-height:100vh;box-sizing:border-box}
@@ -42,7 +42,7 @@ pre{background:#f5f7fa;padding:1rem;overflow:auto;border-radius:6px}code{font:14
 table{border-collapse:collapse}td,th{border:1px solid #e3e6ea;padding:.35rem .6rem;text-align:left}
 .op{border-top:1px solid #e3e6ea;margin-top:2rem}.m{font:600 12px ui-monospace,monospace;padding:.1rem .4rem;border-radius:4px;background:#e8efff}
 </style></head><body>
-<nav><strong>DdotMail docs</strong>${NAV.map(([s, t]) => `<a href="${s}.html"${s === slug ? ' class="on"' : ''}>${esc(t)}</a>`).join('')}</nav>
+<nav><strong>DdotsMail docs</strong>${NAV.map(([s, t]) => `<a href="${s}.html"${s === slug ? ' class="on"' : ''}>${esc(t)}</a>`).join('')}</nav>
 <main>${body}</main></body></html>
 `;
 

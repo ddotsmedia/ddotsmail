@@ -25,4 +25,4 @@ A request without the needed scope gets `403`. Keys can be revoked at any time i
 
 ## Keep keys secret
 
-Keep keys on your server. Never put one in a browser or mobile app. DdotMail stores only a hash of your key, so a lost key cannot be recovered, only replaced.
+Keep keys on your server. Never put one in a browser or mobile app. DdotsMail stores only a hash of your key, so a lost key cannot be recovered, only replaced.

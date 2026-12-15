@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Nightly local pg_dump of the DdotMail database only. Keeps 3 days. Off-host copies are NOT done (deferred D5).
+# Nightly local pg_dump of the DdotsMail database only. Keeps 3 days. Off-host copies are NOT done (deferred D5).
 # Needs: docker, the ddotmail-postgres container. Writes to BACKUP_DIR (default /var/backups/ddotmail).
 set -euo pipefail
 dir="${BACKUP_DIR:-/var/backups/ddotmail}"

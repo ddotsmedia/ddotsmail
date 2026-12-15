@@ -1,4 +1,4 @@
--- Creates the three application roles. Run ONCE by hand against the DdotMail database (never the host's own):
+-- Creates the three application roles. Run ONCE by hand against the DdotsMail database (never the host's own):
 --   docker exec -i ddotmail-postgres psql -U ddotmail_bootstrap -d ddotmail \
 --     -v owner_pw="'...'" -v app_pw="'...'" -v admin_pw="'...'" < deploy/postgres/init-roles.sql
 -- Idempotent. Touches only roles named ddotmail_*, and only inside this container's cluster.

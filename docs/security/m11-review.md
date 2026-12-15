@@ -34,7 +34,7 @@ The VPS has about 45 GB free and hosts 30+ other projects, so the deployment was
 - Five images in total: one shared `ddotmail-server` image (API, worker, gateway and migrations, selected by command), the dashboard, docs on unprivileged nginx, plus alpine Postgres and Redis. The three old per-app Dockerfiles were removed.
 - `pnpm deploy --prod` output is pruned by `deploy/docker/prune.sh`: the optional peers that better-auth drags in (next, playwright, vitest, vite, rolldown, esbuild, sharp), tests, readmes, source maps and type declarations. Measured locally: the API tree went from 716 MB to 175 MB by turning off `auto-install-peers`, then to 56 MB after pruning, and API, worker and gateway all start healthy from that tree.
 - Size budgets per image in `deploy/docker/budgets.json`, enforced by `images.yml`; images are built in CI and pulled, never built on the VPS; pushing to GHCR is manual.
-- `disk-check.sh` (read-only) and `cleanup-images.sh` (dry run by default, DdotMail label only, keeps current and previous tags). No global prune anywhere, and a test enforces it.
+- `disk-check.sh` (read-only) and `cleanup-images.sh` (dry run by default, DdotsMail label only, keeps current and previous tags). No global prune anywhere, and a test enforces it.
 
 | #   | Item                                                                                                         | Plan                                                    |
 | --- | ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------- |

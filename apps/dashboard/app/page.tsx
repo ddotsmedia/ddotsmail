@@ -4,7 +4,7 @@ import { siteLinks } from '../lib/site';
 import s from './landing.module.css';
 
 export const metadata: Metadata = {
-  title: 'DdotMail · Email API and SMTP for developers',
+  title: 'DdotsMail · Email API and SMTP for developers',
   description:
     'Send transactional email from your app with a simple REST API or SMTP. Verified domains, templates, message logs and webhooks. Built by Ddotsmedia.',
 };
@@ -51,11 +51,11 @@ export default async function Landing() {
     <div className={s.page}>
       <header className={s.header}>
         <div className={s.wrap}>
-          <a href="/" className={s.brand} aria-label="DdotMail home">
+          <a href="/" className={s.brand} aria-label="DdotsMail home">
             <span className={s.mark} aria-hidden="true">
               @
             </span>
-            DdotMail
+            DdotsMail
           </a>
           <nav className={s.links} aria-label="Main">
             <a href="#features">Features</a>
@@ -90,7 +90,7 @@ export default async function Landing() {
                 Email that just <em>arrives</em>.
               </h1>
               <p className={s.lede}>
-                DdotMail is the email API for developers. Send transactional email from any stack
+                DdotsMail is the email API for developers. Send transactional email from any stack
                 with a clean REST API or plain SMTP, on your own verified domain, and see exactly
                 what happened to every message.
               </p>
@@ -265,7 +265,7 @@ export default async function Landing() {
               <span className={s.mark} aria-hidden="true">
                 @
               </span>
-              DdotMail
+              DdotsMail
             </a>
             <p>Email API and SMTP relay, built and run by Ddotsmedia.</p>
           </div>

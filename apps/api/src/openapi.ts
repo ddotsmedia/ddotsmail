@@ -167,7 +167,7 @@ export function buildOpenApi(): Record<string, unknown> {
   return {
     openapi: '3.1.0',
     info: {
-      title: 'DdotMail API',
+      title: 'DdotsMail API',
       version: '1.0.0',
       description:
         'Send and track email. Authenticate with an API key: `Authorization: Bearer ddm_...`. Send requests accept an `Idempotency-Key` header.',

@@ -1,7 +1,7 @@
 /**
  * Everything the platform needs from a payment provider. Stripe is the planned implementation (D8) but
  * no live call is made anywhere in this repository: the real adapter is a stub that refuses to run.
- * Card data never reaches DdotMail; only the provider's customer and subscription ids are stored.
+ * Card data never reaches DdotsMail; only the provider's customer and subscription ids are stored.
  */
 export type BillingEvent =
   | {

@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "ddotmail"
 version = "0.1.0"
-description = "Python client for the DdotMail API"
+description = "Python client for the DdotsMail API"
 requires-python = ">=3.9"
 dependencies = []
 

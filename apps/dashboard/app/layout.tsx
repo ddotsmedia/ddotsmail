@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 
 export const metadata: Metadata = {
-  title: 'DdotMail',
+  title: 'DdotsMail',
   description: 'Email API and SMTP relay for developers, by Ddotsmedia.',
 };
 

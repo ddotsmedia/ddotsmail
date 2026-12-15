@@ -1,4 +1,4 @@
-# DdotMail production stack. WRITTEN, NOT EXECUTED. Read deploy/RUNBOOK.md first.
+# DdotsMail production stack. WRITTEN, NOT EXECUTED. Read deploy/RUNBOOK.md first.
 # Always run with: docker compose -p ddotmail --env-file deploy/.env -f deploy/compose.prod.yml <command>
 # Never run `down -v` without approval. Host ports bind 127.0.0.1 only, inside 4500-4519.
 # Images are built in CI and pulled here (or loaded with `docker load`); this file never builds on the VPS.

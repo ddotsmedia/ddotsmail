@@ -1,4 +1,4 @@
-# DdotMail api server block. Copy to the host's nginx sites directory as ddotmail-api.conf.
+# DdotsMail api server block. Copy to the host's nginx sites directory as ddotmail-api.conf.
 # Replace <BASE_DOMAIN> and the two certificate paths (use the host's existing ACME setup; see the runbook).
 # Never edit another site's file. After copying: nginx -t, then nginx -s reload (never restart).
 # Rollback: delete this one file, nginx -t, nginx -s reload.

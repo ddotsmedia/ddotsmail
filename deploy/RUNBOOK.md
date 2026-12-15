@@ -1,12 +1,12 @@
-# DdotMail deployment and migration runbook
+# DdotsMail deployment and migration runbook
 
 **Status: written, not executed.** Nothing here has been run on the VPS. Every step marked **APPROVAL** needs the owner's explicit yes first (hard stop P3). The VPS (194.164.151.202) hosts 30+ live Docker projects, so every step is read-only first, then reversible, and nothing existing is touched.
 
 ## Ground rules
 
 - Always pass `-p ddotmail` and the files explicitly. Never run `docker compose down -v`, `docker system prune`, `ufw reset`, or `nginx` restart.
-- Host ports bind `127.0.0.1` inside 4500-4519 only. The only public ports DdotMail adds are 465 and 587.
-- The host's own Postgres and Redis belong to other apps. DdotMail uses its own containers on `ddotmail_net` (172.29.0.0/16).
+- Host ports bind `127.0.0.1` inside 4500-4519 only. The only public ports DdotsMail adds are 465 and 587.
+- The host's own Postgres and Redis belong to other apps. DdotsMail uses its own containers on `ddotmail_net` (172.29.0.0/16).
 - Log every host-affecting command, with its rollback line, in `PROJECT_STATUS.md`.
 
 Port map (host loopback to container): dashboard 4500 to 4501, API 4501 to 4500, docs 4502 to 8080, worker 4503, gateway health 4504 to 4502, Grafana 4510 and Prometheus 4511 (optional, later). Postgres and Redis publish nothing.
@@ -133,14 +133,14 @@ Check row counts and the migration table, then switch by changing the database n
 
 ## Images and disk (read before every release)
 
-The VPS has about 45 GB free and serves 30+ other projects, so DdotMail keeps its footprint small and never cleans globally.
+The VPS has about 45 GB free and serves 30+ other projects, so DdotsMail keeps its footprint small and never cleans globally.
 
 - **Three images, one shared dependency tree.** `ddotmail-server` runs the API, worker, gateway and migrations (only the command differs, so the host stores one copy), `ddotmail-dashboard` is the Next.js standalone build, and `ddotmail-docs` is static files on unprivileged nginx. All use `node:26-alpine` or alpine nginx, multi-stage builds, production-only dependencies pruned of test and build tooling, no sources, no source maps, no type declarations, and a `project=ddotmail` label.
 - **Size budgets** live in `deploy/docker/budgets.json` (300 MB server and dashboard, 80 MB docs, uncompressed). CI (`images.yml`) builds each image, fails over budget and prints the sizes in the job summary. A local measurement of the pruned server dependency tree was about 56 MB before the base image.
 - **Built in CI, pulled here.** Nothing is built on the VPS. Pushing to GHCR is a manual workflow run with `push=true` after approval. `deploy/compose.build.yml` is only for building on another machine.
 - **Logs** rotate in Docker (10 MB x 3 per container).
 - **Disk check:** `bash deploy/scripts/disk-check.sh` before and after each release (alert at 85%). Read-only.
-- **Cleanup:** `bash deploy/scripts/cleanup-images.sh` shows what would be removed; `--apply` removes only DdotMail-labelled images that no container uses, keeping the newest two tags (current and previous, so rollback needs no pull). **Never run `docker system prune`, `docker image prune -a` without the label filter, or `docker volume prune` on this host.**
+- **Cleanup:** `bash deploy/scripts/cleanup-images.sh` shows what would be removed; `--apply` removes only DdotsMail-labelled images that no container uses, keeping the newest two tags (current and previous, so rollback needs no pull). **Never run `docker system prune`, `docker image prune -a` without the label filter, or `docker volume prune` on this host.**
 - Postgres and Redis use the small alpine images; check their size with `docker image ls` after the first pull and note it in `PROJECT_STATUS.md`.
 
 ## Smoke checks after any deploy

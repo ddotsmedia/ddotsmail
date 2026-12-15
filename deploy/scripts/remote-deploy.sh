@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Deploys a published image tag of DdotMail on the VPS and rolls back to the previous tag when health checks fail.
+# Deploys a published image tag of DdotsMail on the VPS and rolls back to the previous tag when health checks fail.
 # Idempotent: re-running the same tag changes nothing. Touches only the `ddotmail` compose project.
 # Never cleans up images, never removes volumes, never edits another project, and changes only the TAG line of deploy/.env.
 # Usage: remote-deploy.sh <tag>
