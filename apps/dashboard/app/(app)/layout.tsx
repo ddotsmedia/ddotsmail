@@ -9,7 +9,7 @@ import { Announcement } from './announcement';
 export const metadata: Metadata = { robots: { index: false, follow: false } };
 
 export default async function AppLayout({ children }: { children: ReactNode }) {
-  // Signed-out visitors (for example on /sign-in) see only the brand, not account links.
+  // Signed-out visitors (for example on /sign-in) see no account links.
   const signedIn = (await cookies()).getAll().some((c) => c.name.endsWith('session_token'));
   return (
     <>
@@ -21,11 +21,12 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
           <>
             <a href="/orgs">Organizations</a>
             <a href="/account/security">Security</a>
-            <span style={{ marginLeft: 'auto' }}>
-              <SignOut />
-            </span>
           </>
         )}
+        {/* Shows "Sign out" with a live session, otherwise a "Sign in" link. */}
+        <span style={{ marginLeft: 'auto' }}>
+          <SignOut />
+        </span>
       </nav>
       <Announcement />
       <main>{children}</main>
