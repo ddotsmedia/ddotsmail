@@ -26,10 +26,19 @@ runs:
         for v in VPS_HOST VPS_USER VPS_SSH_KEY VPS_KNOWN_HOSTS; do
           [ -n "${!v}" ] || { echo "secret $v is not set (see deploy/RUNBOOK.md, GitHub Actions section)"; exit 1; }
         done
+        VPS_HOST="$(printf '%s' "$VPS_HOST" | tr -d '[:space:]')"
+        VPS_USER="$(printf '%s' "$VPS_USER" | tr -d '[:space:]')"
         install -m 700 -d ~/.ssh
-        printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/deploy_key
+        # Tolerate Windows line endings and quotes from copy and paste.
+        printf '%s\n' "$VPS_SSH_KEY" | tr -d '\r' > ~/.ssh/deploy_key
         chmod 600 ~/.ssh/deploy_key
-        printf '%s\n' "$VPS_KNOWN_HOSTS" > ~/.ssh/known_hosts
+        # Keep only the host key line. If only "ssh-ed25519 AAAA..." was pasted, put the host in front of it.
+        line="$(printf '%s\n' "$VPS_KNOWN_HOSTS" | tr -d '\r"'"'"'' | grep -E '(ssh-ed25519|ssh-rsa|ecdsa-sha2)' | head -1)"
+        case "$line" in ssh-* | ecdsa-*) line="$VPS_HOST $line" ;; esac
+        printf '%s\n' "$line" > ~/.ssh/known_hosts
+        # Sanitized diagnostics (no secret values are printed).
+        echo "known_hosts: lines=$(grep -c . ~/.ssh/known_hosts) host_matches=$([ "$(cut -d' ' -f1 ~/.ssh/known_hosts)" = "$VPS_HOST" ] && echo yes || echo NO) keytype=$(cut -d' ' -f2 ~/.ssh/known_hosts)"
+        echo "private key: $(head -1 ~/.ssh/deploy_key | cut -c1-35), lines=$(grep -c . ~/.ssh/deploy_key)"
         status=0
         ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
           -o ServerAliveInterval=15 "$VPS_USER@$VPS_HOST" "$COMMAND" || status=$?
