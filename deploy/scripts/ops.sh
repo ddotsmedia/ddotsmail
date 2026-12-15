@@ -2,7 +2,7 @@
 # Server-side operations behind the GitHub Actions workflows. Only touches the `ddotmail` compose project, files named
 # ddotmail-* and certbot lineages ddotmail-*. It never cleans up images, never removes volumes, never overwrites an
 # existing .env or another site's file, and never prints a secret (an Actions log of a public repository is public).
-# Usage: ops.sh status | netcheck | sites | logs <service> | install <tag> | nginx-http | certs | nginx-ssl | nginx-root | smtp-open | smtp-close
+# Usage: ops.sh status | netcheck | sites | logs <service> | install <tag> | nginx-http | certs | nginx-ssl | nginx-root | use-root | smtp-open | smtp-close
 set -euo pipefail
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$root"
@@ -310,7 +310,7 @@ nginx-ssl)
   ;;
 
 nginx-root)
-  # The bare domain, www and admin names: temporary redirect (302) to the app, with their own certificate.
+  # The bare domain serves the dashboard; www and admin redirect (302) to it. app.<domain> keeps working. Own certificate.
   # Only names that resolve to this host are served. Other sites' status codes are recorded before and after.
   need_env; d="$(nginx_dir)"; dom="$(domain)"; tmp="$(mktemp -d)"; names=()
   appip="$(getent ahostsv4 "app.$dom" | awk 'NR==1{print $1}')"
@@ -320,14 +320,16 @@ nginx-root)
     if [ -n "$ip" ] && { [ "$ip" = "$appip" ] || ip -o -4 addr | grep -q " $ip/"; }; then names+=("$h"); echo "$h: points at this host"; else echo "skipping $h (does not point at this host: same-as-app=$([ "$ip" = "$appip" ] && echo yes || echo no), resolved=$([ -n "$ip" ] && echo yes || echo nothing))"; fi
   done
   [ "${#names[@]}" -gt 0 ] || { echo "none of the names point at this host" >&2; exit 1; }
+  [ "${names[0]}" = "$dom" ] || { echo "$dom itself does not point at this host" >&2; exit 1; }
   sn="${names[*]}"; mkdir -p "$acme_root"
+  others="${names[*]:1}"
   echo "-- other sites before"; sites > "$tmp/before.txt"; cat "$tmp/before.txt"
   cat > "$tmp/ddotmail-root-http.conf" <<ROOTHTTP
 server {
     listen 80;
     server_name $sn;
     location /.well-known/acme-challenge/ { root $acme_root; }
-    location / { return 302 https://app.$dom/; }
+    location / { return 302 https://$dom\$request_uri; }
 }
 ROOTHTTP
   put_ours "$d/ddotmail-root-http.conf" "$tmp/ddotmail-root-http.conf"
@@ -340,13 +342,35 @@ ROOTHTTP
   cat > "$tmp/ddotmail-root-ssl.conf" <<ROOTSSL
 server {
     listen 443 ssl http2;
-    server_name $sn;
+    server_name $dom;
+    ssl_certificate     /etc/letsencrypt/live/ddotmail-root/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/ddotmail-root/privkey.pem;
+    client_max_body_size 1m;
+    server_tokens off;
+    add_header Strict-Transport-Security "max-age=31536000" always;
+    location / {
+        proxy_pass http://127.0.0.1:4500;
+        proxy_http_version 1.1;
+        proxy_set_header Host \$host;
+        proxy_set_header X-Real-IP \$remote_addr;
+        proxy_set_header X-Forwarded-For \$remote_addr;
+        proxy_set_header X-Forwarded-Proto \$scheme;
+        proxy_read_timeout 60s;
+    }
+}
+ROOTSSL
+  if [ -n "$others" ]; then
+    cat >> "$tmp/ddotmail-root-ssl.conf" <<ROOTSSL2
+server {
+    listen 443 ssl http2;
+    server_name $others;
     ssl_certificate     /etc/letsencrypt/live/ddotmail-root/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/ddotmail-root/privkey.pem;
     server_tokens off;
-    location / { return 302 https://app.$dom/; }
+    location / { return 302 https://$dom\$request_uri; }
 }
-ROOTSSL
+ROOTSSL2
+  fi
   put_ours "$d/ddotmail-root-ssl.conf" "$tmp/ddotmail-root-ssl.conf"
   reload_or_restore "$d/ddotmail-root-ssl.conf"
   for h in "${names[@]}"; do
@@ -356,6 +380,21 @@ ROOTSSL
   done
   echo "-- other sites after"; sites > "$tmp/after.txt"; cat "$tmp/after.txt"
   if diff -q "$tmp/before.txt" "$tmp/after.txt" >/dev/null; then echo "other sites: identical before and after"; else echo "other sites CHANGED:"; diff "$tmp/before.txt" "$tmp/after.txt" || true; fi
+  ;;
+
+use-root)
+  # Makes https://<domain> the dashboard's public address: sets two non-secret keys in deploy/.env (a dated copy is kept)
+  # and restarts only the api container. app.<domain> stays trusted as an alias. Run after deploying a release that has EXTRA_TRUSTED_ORIGINS.
+  need_env; dom="$(domain)"
+  cp -p deploy/.env "deploy/.env.bak-$(date +%Y%m%d%H%M%S)"
+  setkey() { if grep -q "^$1=" deploy/.env; then sed -i "s|^$1=.*|$1=$2|" deploy/.env; else printf '%s=%s\n' "$1" "$2" >> deploy/.env; fi; }
+  setkey DASHBOARD_PUBLIC_URL "https://$dom"
+  setkey EXTRA_TRUSTED_ORIGINS "https://app.$dom"
+  echo "DASHBOARD_PUBLIC_URL=$(val DASHBOARD_PUBLIC_URL)"; echo "EXTRA_TRUSTED_ORIGINS=$(val EXTRA_TRUSTED_ORIGINS)"
+  C up -d --no-deps api
+  for i in 1 2 3 4 5 6 7 8; do sleep 5; code="$(curl -s -o /dev/null -m 4 -w '%{http_code}' http://127.0.0.1:4501/healthz || true)"; [ "$code" = 200 ] && break; done
+  echo "api healthz: $code"
+  [ "$code" = 200 ] || { echo "api did not become healthy: restore the newest deploy/.env.bak-* if needed" >&2; exit 1; }
   ;;
 
 smtp-open)

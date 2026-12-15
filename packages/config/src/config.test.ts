@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PORTS, PORT_RANGE, parseEnv, signupEnabled } from './index.js';
+import { PORTS, PORT_RANGE, parseEnv, signupEnabled, trustedDashboardOrigins } from './index.js';
 
 describe('parseEnv', () => {
   it('applies dev defaults', () => {
@@ -68,5 +68,28 @@ describe('PORTS', () => {
     expect(env.RESEND_API_KEY).toBeUndefined();
     expect(env.SENDGRID_API_KEY).toBeUndefined();
     expect(env.SES_REGION).toBeUndefined();
+  });
+});
+
+describe('trustedDashboardOrigins', () => {
+  const prod = { NODE_ENV: 'production' as const, DASHBOARD_PUBLIC_URL: 'https://ddotsmail.com' };
+  it('allows the dashboard URL plus exact extra origins, deduplicated', () => {
+    expect(
+      trustedDashboardOrigins({
+        ...prod,
+        EXTRA_TRUSTED_ORIGINS: 'https://app.ddotsmail.com, https://ddotsmail.com',
+      }),
+    ).toEqual(['https://ddotsmail.com', 'https://app.ddotsmail.com']);
+  });
+  it('rejects wildcards, paths, credentials and plain http in production', () => {
+    for (const bad of [
+      'https://*.ddotsmail.com',
+      'https://a.com/x',
+      'https://u:p@a.com',
+      'http://a.com',
+      'nope',
+    ]) {
+      expect(() => trustedDashboardOrigins({ ...prod, EXTRA_TRUSTED_ORIGINS: bad })).toThrow();
+    }
   });
 });
