@@ -7,7 +7,7 @@ tagre='^v[0-9][0-9A-Za-z._-]{0,40}$'
 case "${verb:-}" in
   install | deploy) [[ "${arg:-}" =~ $tagre ]] || { echo "refused: $verb needs a tag like v0.1.0" >&2; exit 2; } ;;
   logs) [[ "${arg:-}" =~ ^(postgres|redis|api|worker|gateway|dashboard|docs)$ ]] || { echo "refused: logs needs a service name" >&2; exit 2; } ;;
-  status | netcheck | sites | nginx-http | certs | nginx-ssl | smtp-open | smtp-close) [ -z "${arg:-}" ] || { echo "refused: $verb takes no argument" >&2; exit 2; } ;;
+  status | netcheck | sites | nginx-http | certs | nginx-ssl | nginx-root | smtp-open | smtp-close) [ -z "${arg:-}" ] || { echo "refused: $verb takes no argument" >&2; exit 2; } ;;
   *) echo "refused: unknown action" >&2; exit 2 ;;
 esac
 [ -z "${extra:-}" ] || { echo "refused: too many arguments" >&2; exit 2; }

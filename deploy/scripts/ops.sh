@@ -2,7 +2,7 @@
 # Server-side operations behind the GitHub Actions workflows. Only touches the `ddotmail` compose project, files named
 # ddotmail-* and certbot lineages ddotmail-*. It never cleans up images, never removes volumes, never overwrites an
 # existing .env or another site's file, and never prints a secret (an Actions log of a public repository is public).
-# Usage: ops.sh status | netcheck | sites | logs <service> | install <tag> | nginx-http | certs | nginx-ssl | smtp-open | smtp-close
+# Usage: ops.sh status | netcheck | sites | logs <service> | install <tag> | nginx-http | certs | nginx-ssl | nginx-root | smtp-open | smtp-close
 set -euo pipefail
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$root"
@@ -36,6 +36,21 @@ probe() {
       "$(curl -s -o /dev/null -m 5 -w '%{http_code} -> %{redirect_url}' -H "Host: $h.$dom" http://127.0.0.1/ || echo down)" \
       "$(curl -sk -o /dev/null -m 5 -w '%{http_code} -> %{redirect_url}' --resolve "$h.$dom:443:127.0.0.1" "https://$h.$dom/" || echo down)"
   done
+}
+# Read-only: do the host's OTHER live sites still answer? Names and status codes only, by Host header on loopback.
+sites() {
+  # Read-only: do the host's OTHER live sites still answer? Names and status codes only, by Host header on loopback.
+  local dom conf names h
+  dom="$(domain)"
+  conf="$(nginx -T 2>/dev/null || true)"
+  names="$(sed -n 's/^[[:space:]]*server_name[[:space:]]\+\(.*\);.*/\1/p' <<<"$conf" | tr ' ' '\n' | grep -E '^[A-Za-z0-9][A-Za-z0-9.-]*\.[A-Za-z]{2,}$' | grep -v "$dom" | sort -u | head -40)"
+  echo "== other sites on this nginx (name, http, https)"
+  while read -r h; do
+    [ -n "$h" ] || continue
+    printf '%s http=%s https=%s\n' "$h" \
+      "$(curl -s -o /dev/null -m 5 -w '%{http_code}' -H "Host: $h" http://127.0.0.1/ || echo down)" \
+      "$(curl -sk -o /dev/null -m 5 -w '%{http_code}' --resolve "$h:443:127.0.0.1" "https://$h/" || echo down)"
+  done <<<"$names"
 }
 render() { sed "s/<BASE_DOMAIN>/$(domain)/g" "deploy/nginx/$1.conf.example"; }
 # First server block only: port 80 with the ACME location.
@@ -108,17 +123,7 @@ status)
   ;;
 
 sites)
-  # Read-only: do the host's OTHER live sites still answer? Names and status codes only, by Host header on loopback.
-  dom="$(domain)"
-  conf="$(nginx -T 2>/dev/null || true)"
-  names="$(sed -n 's/^[[:space:]]*server_name[[:space:]]\+\(.*\);.*/\1/p' <<<"$conf" | tr ' ' '\n' | grep -E '^[A-Za-z0-9][A-Za-z0-9.-]*\.[A-Za-z]{2,}$' | grep -v "$dom" | sort -u | head -15)"
-  echo "== other sites on this nginx (name, http, https)"
-  while read -r h; do
-    [ -n "$h" ] || continue
-    printf '%s http=%s https=%s\n' "$h" \
-      "$(curl -s -o /dev/null -m 5 -w '%{http_code}' -H "Host: $h" http://127.0.0.1/ || echo down)" \
-      "$(curl -sk -o /dev/null -m 5 -w '%{http_code}' --resolve "$h:443:127.0.0.1" "https://$h/" || echo down)"
-  done <<<"$names"
+  sites
   ;;
 
 netcheck)
@@ -288,6 +293,53 @@ nginx-ssl)
     reload_or_revert "${new[@]}"
   fi
   echo "-- after"; probe
+  ;;
+
+nginx-root)
+  # The bare domain, www and admin names: temporary redirect (302) to the app, with their own certificate.
+  # Only names that resolve to this host are served. Other sites' status codes are recorded before and after.
+  need_env; d="$(nginx_dir)"; dom="$(domain)"; tmp="$(mktemp -d)"; names=()
+  for h in "$dom" "www.$dom" "admin.$dom"; do
+    ip="$(getent ahostsv4 "$h" | awk 'NR==1{print $1}')"
+    if [ -n "$ip" ] && ip -o -4 addr | grep -q " $ip/"; then names+=("$h"); else echo "skipping $h (resolves to ${ip:-nothing}, not this host)"; fi
+  done
+  [ "${#names[@]}" -gt 0 ] || { echo "none of the names point at this host" >&2; exit 1; }
+  sn="${names[*]}"; mkdir -p "$acme_root"
+  echo "-- other sites before"; sites > "$tmp/before.txt"; cat "$tmp/before.txt"
+  cat > "$tmp/ddotmail-root-http.conf" <<ROOTHTTP
+server {
+    listen 80;
+    server_name $sn;
+    location /.well-known/acme-challenge/ { root $acme_root; }
+    location / { return 302 https://app.$dom/; }
+}
+ROOTHTTP
+  put_new "$d/ddotmail-root-http.conf" "$tmp/ddotmail-root-http.conf"
+  reload_or_revert "$d/ddotmail-root-http.conf"
+  mail_flag=--register-unsafely-without-email
+  [ -d /etc/letsencrypt/accounts ] && mail_flag=
+  args=(); for h in "${names[@]}"; do args+=(-d "$h"); done
+  # shellcheck disable=SC2086
+  certbot certonly --webroot -w "$acme_root" --non-interactive --agree-tos $mail_flag --cert-name ddotmail-root "${args[@]}"
+  cat > "$tmp/ddotmail-root-ssl.conf" <<ROOTSSL
+server {
+    listen 443 ssl http2;
+    server_name $sn;
+    ssl_certificate     /etc/letsencrypt/live/ddotmail-root/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/ddotmail-root/privkey.pem;
+    server_tokens off;
+    location / { return 302 https://app.$dom/; }
+}
+ROOTSSL
+  put_new "$d/ddotmail-root-ssl.conf" "$tmp/ddotmail-root-ssl.conf"
+  reload_or_revert "$d/ddotmail-root-ssl.conf"
+  for h in "${names[@]}"; do
+    printf '%s http=%s https=%s\n' "$h" \
+      "$(curl -s -o /dev/null -m 5 -w '%{http_code} -> %{redirect_url}' -H "Host: $h" http://127.0.0.1/ || echo down)" \
+      "$(curl -sk -o /dev/null -m 5 -w '%{http_code} -> %{redirect_url}' --resolve "$h:443:127.0.0.1" "https://$h/" || echo down)"
+  done
+  echo "-- other sites after"; sites > "$tmp/after.txt"; cat "$tmp/after.txt"
+  if diff -q "$tmp/before.txt" "$tmp/after.txt" >/dev/null; then echo "other sites: identical before and after"; else echo "other sites CHANGED:"; diff "$tmp/before.txt" "$tmp/after.txt" || true; fi
   ;;
 
 smtp-open)

@@ -10,7 +10,7 @@ on:
         description: 'Run in this order: nginx-http, then certs, then nginx-ssl'
         type: choice
         required: true
-        options: [nginx-http, certs, nginx-ssl]
+        options: [nginx-http, certs, nginx-ssl, nginx-root]
 
 permissions:
   contents: read
