@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { and, eq, schema, uuidv7, withTenant, type Db, type Tx } from '@ddotmail/db';
+import { fanOutEvents, findSuppressed } from '@ddotmail/engine';
 import type { SubmitEmailInput } from '@ddotmail/shared';
 
 export type SubmitContext = {
@@ -148,7 +149,18 @@ export async function submitEmail(
       ...input.cc.map((a) => ({ type: 'cc', address: a })),
       ...input.bcc.map((a) => ({ type: 'bcc', address: a })),
     ].map((r) => ({ ...r, id: uuidv7() }));
-    const state = env.sandbox ? 'delivered' : 'queued';
+    const hits = env.sandbox
+      ? new Map<string, string>()
+      : await findSuppressed(
+          tx,
+          ctx.orgId,
+          ctx.projectId,
+          input.stream,
+          rows.map((r) => r.address),
+        );
+    const stateOf = (address: string) =>
+      env.sandbox ? 'delivered' : hits.has(address.toLowerCase()) ? 'suppressed' : 'queued';
+    const live = rows.filter((r) => stateOf(r.address) === 'queued');
     await tx.insert(schema.emailRecipients).values(
       rows.map((r) => ({
         id: r.id,
@@ -156,35 +168,73 @@ export async function submitEmail(
         messageId,
         type: r.type,
         address: r.address,
-        state,
-        nextAttemptAt: env.sandbox ? null : (input.scheduled_at ?? new Date()),
+        state: stateOf(r.address),
+        nextAttemptAt: stateOf(r.address) === 'queued' ? (input.scheduled_at ?? new Date()) : null,
       })),
     );
 
+    const types = (r: { address: string }) =>
+      env.sandbox
+        ? (['queued', 'sent', 'delivered'] as const)
+        : stateOf(r.address) === 'suppressed'
+          ? (['queued', 'suppressed'] as const)
+          : (['queued'] as const);
     const events = rows.flatMap((r) =>
-      (env.sandbox ? (['queued', 'sent', 'delivered'] as const) : (['queued'] as const)).map(
-        (type) => ({
+      types(r).map((type) => ({
+        organizationId: ctx.orgId,
+        projectId: ctx.projectId,
+        environmentId: ctx.environmentId,
+        messageId,
+        recipientId: r.id,
+        type,
+        source: 'internal',
+        payload: env.sandbox
+          ? { sandbox: true }
+          : type === 'suppressed'
+            ? { reason: hits.get(r.address.toLowerCase()) }
+            : {},
+        dedupeKey: `${type}:${r.id}`,
+      })),
+    );
+    const inserted = await tx.insert(schema.emailEvents).values(events).returning({
+      id: schema.emailEvents.id,
+      recipientId: schema.emailEvents.recipientId,
+      type: schema.emailEvents.type,
+      occurredAt: schema.emailEvents.occurredAt,
+      payload: schema.emailEvents.payload,
+    });
+    const addr = new Map(rows.map((r) => [r.id, r.address]));
+    await fanOutEvents(
+      tx,
+      inserted.map((e) => ({
+        eventId: e.id,
+        type: e.type,
+        occurredAt: e.occurredAt,
+        meta: {
           organizationId: ctx.orgId,
           projectId: ctx.projectId,
           environmentId: ctx.environmentId,
           messageId,
-          recipientId: r.id,
-          type,
-          source: 'internal',
-          payload: env.sandbox ? { sandbox: true } : {},
-          dedupeKey: `${type}:${r.id}`,
-        }),
-      ),
+          recipientId: e.recipientId,
+          address: addr.get(e.recipientId),
+        },
+        payload: e.payload as Record<string, unknown>,
+      })),
     );
-    await tx.insert(schema.emailEvents).values(events);
 
-    if (!env.sandbox) {
+    if (!env.sandbox && live.length === 0) {
+      await tx
+        .update(schema.emailMessages)
+        .set({ status: 'completed' })
+        .where(eq(schema.emailMessages.id, messageId));
+    }
+    if (!env.sandbox && live.length > 0) {
       await tx.insert(schema.outboxEvents).values({
         organizationId: ctx.orgId,
         aggregateType: 'email_message',
         aggregateId: messageId,
         topic: 'email.submitted',
-        payload: { messageId, recipientCount: rows.length },
+        payload: { messageId, recipientCount: live.length },
         availableAt: input.scheduled_at ?? new Date(),
       });
     }
@@ -192,7 +242,12 @@ export async function submitEmail(
     const body: SubmitResult['body'] = {
       id: messageId,
       status: 'accepted',
-      recipients: rows.map((r) => ({ id: r.id, address: r.address, type: r.type, state })),
+      recipients: rows.map((r) => ({
+        id: r.id,
+        address: r.address,
+        type: r.type,
+        state: stateOf(r.address),
+      })),
     };
     if (idemId) {
       await tx

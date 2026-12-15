@@ -38,6 +38,9 @@ importers:
       '@ddotmail/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@ddotmail/engine':
+        specifier: workspace:*
+        version: link:../../packages/engine
       '@ddotmail/shared':
         specifier: workspace:*
         version: link:../../packages/shared

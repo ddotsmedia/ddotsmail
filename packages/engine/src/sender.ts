@@ -7,6 +7,8 @@ import {
 } from '@ddotmail/shared';
 import type { ProviderAdapter, ProviderResult } from '@ddotmail/providers';
 import type { CircuitBreaker } from './breaker.js';
+import { fanOutEvents, type FanOutEvent } from './events.js';
+import { findSuppressed } from './suppress.js';
 
 /** Thrown by fault hooks to simulate the process dying at that exact point (nothing after it runs). */
 export class CrashError extends Error {}
@@ -74,6 +76,69 @@ export async function processMessage(d: SenderDeps, messageId: string): Promise<
         attemptCount: r.attemptCount,
         firstAttemptAt: r.firstAttemptAt,
       });
+    // Re-check suppressions at send time: an address may have bounced since the message was queued.
+    if (rows.length) {
+      const hit = await findSuppressed(
+        tx,
+        msg.organizationId,
+        msg.projectId,
+        msg.stream,
+        rows.map((x) => x.address),
+      );
+      const drop = rows.filter((x) => hit.has(x.address.toLowerCase()));
+      if (drop.length) {
+        await tx
+          .update(r)
+          .set({ state: 'suppressed', nextAttemptAt: null })
+          .where(
+            inArray(
+              r.id,
+              drop.map((x) => x.id),
+            ),
+          );
+        const evs = await tx
+          .insert(schema.emailEvents)
+          .values(
+            drop.map((x) => ({
+              organizationId: msg.organizationId,
+              projectId: msg.projectId,
+              environmentId: msg.environmentId,
+              messageId,
+              recipientId: x.id,
+              type: 'suppressed',
+              source: 'internal',
+              payload: { reason: hit.get(x.address.toLowerCase()) },
+              dedupeKey: `suppressed:${x.id}`,
+              occurredAt: t0,
+            })),
+          )
+          .onConflictDoNothing()
+          .returning({ id: schema.emailEvents.id, recipientId: schema.emailEvents.recipientId });
+        await fanOutEvents(
+          tx,
+          evs.map((e) => {
+            const x = drop.find((y) => y.id === e.recipientId)!;
+            return {
+              eventId: e.id,
+              type: 'suppressed',
+              occurredAt: t0,
+              meta: {
+                organizationId: msg.organizationId,
+                projectId: msg.projectId,
+                environmentId: msg.environmentId,
+                messageId,
+                recipientId: x.id,
+                address: x.address,
+              },
+              payload: { reason: hit.get(x.address.toLowerCase()) },
+            };
+          }),
+        );
+        const dropIds = new Set(drop.map((x) => x.id));
+        rows.splice(0, rows.length, ...rows.filter((x) => !dropIds.has(x.id)));
+        await rollup(tx, msg.organizationId, messageId);
+      }
+    }
     const attemptIds = new Map<string, string>();
     if (rows.length) {
       // attempt_no is a log sequence (circuit-open rows included); attempt_count only counts real attempts.
@@ -149,6 +214,7 @@ async function finish(
 ): Promise<ProcessOutcome> {
   const random = d.random ?? Math.random;
   let outcome: ProcessOutcome = 'sent';
+  const fan: FanOutEvent[] = [];
   await d.db.transaction(async (tx) => {
     for (const c of claimed) {
       let next: RecipientState;
@@ -226,7 +292,7 @@ async function finish(
           ),
         );
       if (updated.length && event) {
-        await tx
+        const ins = await tx
           .insert(schema.emailEvents)
           .values({
             organizationId: msg.organizationId,
@@ -241,9 +307,27 @@ async function finish(
             dedupeKey: eventKey,
             occurredAt: at,
           })
-          .onConflictDoNothing();
+          .onConflictDoNothing()
+          .returning({ id: schema.emailEvents.id });
+        if (ins[0]) {
+          fan.push({
+            eventId: ins[0].id,
+            type: event,
+            occurredAt: at,
+            meta: {
+              organizationId: msg.organizationId,
+              projectId: msg.projectId,
+              environmentId: msg.environmentId,
+              messageId: msg.id,
+              recipientId: c.id,
+              address: c.address,
+            },
+            payload: reason ? { reason } : {},
+          });
+        }
       }
     }
+    await fanOutEvents(tx, fan);
     await rollup(tx, msg.organizationId, msg.id);
   });
   return outcome;
