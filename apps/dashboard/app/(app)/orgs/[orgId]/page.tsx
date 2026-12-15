@@ -2,6 +2,7 @@
 import { use, useState, type FormEvent } from 'react';
 import { api } from '../../../../lib/api';
 import { useApi } from '../../../../lib/use-api';
+import { OrgNav } from '../../../../components/org-nav';
 
 type Project = { id: string; name: string; slug: string };
 type Org = { id: string; name: string; role: string };
@@ -30,6 +31,7 @@ export default function OrgPage({ params }: { params: Promise<{ orgId: string }>
   return (
     <>
       <h1>{org.data?.data.name ?? 'Organization'}</h1>
+      <OrgNav orgId={orgId} current="" />
       {(org.error || projects.error) && <p className="error">{org.error ?? projects.error}</p>}
       <section>
         <h2>Projects</h2>

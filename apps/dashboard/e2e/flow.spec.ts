@@ -54,6 +54,14 @@ test('sign up, verify, sign in, create org + project, issue and revoke an API ke
   await page.getByRole('button', { name: 'Revoke' }).click();
   await expect(page.getByRole('cell', { name: 'revoked' })).toBeVisible();
 
+  // Webhooks: unsafe destinations are refused with a visible error.
+  await page
+    .getByPlaceholder('https://example.com/webhooks/ddotmail')
+    .fill('http://127.0.0.1/hook');
+  await page.getByRole('button', { name: 'Add endpoint' }).click();
+  await expect(page.getByRole('alert')).toBeVisible();
+  await expect(page.getByText('No endpoints yet.')).toBeVisible();
+
   // Message logs: send via the sandbox environment and read the timeline.
   await page.getByRole('link', { name: 'Environments' }).click();
   await page.getByRole('link', { name: 'development' }).click();
@@ -90,6 +98,24 @@ test('sign up, verify, sign in, create org + project, issue and revoke an API ke
   await expect(page.locator('iframe[title="preview"]')).toHaveAttribute('sandbox', '');
   await page.getByRole('button', { name: 'Publish v1' }).click();
   await expect(page.getByText('published v1')).toBeVisible();
+
+  // Organization pages: plan and usage, suppressions, members, audit log.
+  await page.goto('/orgs');
+  await page.getByRole('link', { name: 'Acme' }).click();
+  await page.getByRole('link', { name: 'Plan and usage' }).click();
+  await expect(page.getByRole('heading', { name: 'Free plan' })).toBeVisible();
+  await expect(page.getByText('of 3,000')).toBeVisible();
+  await page.getByRole('link', { name: 'Suppressions' }).click();
+  await page.getByPlaceholder('address@example.com').fill('Blocked@Example.com');
+  await page.getByRole('button', { name: 'Add' }).click();
+  await expect(page.getByRole('cell', { name: 'blocked@example.com' })).toBeVisible();
+  page.once('dialog', (d) => void d.accept());
+  await page.getByRole('button', { name: 'Remove' }).click();
+  await expect(page.getByText('No suppressed addresses.')).toBeVisible();
+  await page.getByRole('link', { name: 'Members' }).click();
+  await expect(page.getByRole('cell', { name: EMAIL })).toBeVisible();
+  await page.getByRole('link', { name: 'Audit log' }).click();
+  await expect(page.getByText('suppression.removed')).toBeVisible();
 
   // Signing out sends protected pages back to sign-in.
   await page.getByRole('button', { name: 'Sign out' }).click();

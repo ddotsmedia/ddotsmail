@@ -53,6 +53,21 @@ describe('usage API', () => {
     ]);
   });
 
+  it('returns the plan, allowance used and sending status', async () => {
+    const r = await t.req(cookie, 'GET', `/v1/orgs/${orgId}/plan`);
+    expect(r.status).toBe(200);
+    expect(r.body.data).toMatchObject({
+      plan: { code: 'free', name: 'Free', source: 'free' },
+      included_emails: 3000,
+      daily_emails: 100,
+      used_this_period: 3,
+      used_today: 3,
+      suspended: false,
+      suspension_reason: null,
+    });
+    expect(Date.parse(r.body.data.period_end)).toBeGreaterThan(Date.now());
+  });
+
   it('validates the query', async () => {
     for (const q of [
       'from=nope',
