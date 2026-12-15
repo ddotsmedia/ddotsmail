@@ -150,6 +150,8 @@ importers:
         specifier: ^0.31.11
         version: 0.31.11
 
+  packages/providers: {}
+
   packages/shared:
     dependencies:
       zod:
