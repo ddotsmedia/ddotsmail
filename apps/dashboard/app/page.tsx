@@ -1,12 +1,17 @@
 import type { Metadata } from 'next';
-import { SiteFooter, SiteHeader, siteContext } from '../components/site-chrome';
+import { JsonLd, SiteFooter, SiteHeader, SkipLink, siteContext } from '../components/site-chrome';
+import { pageMetadata, softwareLd } from '../lib/seo';
 import s from './landing.module.css';
 
-export const metadata: Metadata = {
-  title: 'DdotsMail · Email API and SMTP for developers',
+export const metadata: Metadata = pageMetadata({
+  path: '/',
+  title: 'Transactional Email API and SMTP Relay for Developers · DdotsMail',
+  absoluteTitle: true,
   description:
-    'Send transactional email from your app with a simple REST API or SMTP. Verified domains, templates, message logs and webhooks. Built by Ddotsmedia.',
-};
+    'Send transactional email from your app with a simple REST API or SMTP. Verified domains, templates, message logs, webhooks, team roles and an audit log, free to start. Built by Ddotsmedia.',
+});
+// Static HTML, cached at the edge for an hour and refreshed in the background.
+export const revalidate = 3600;
 
 const features = [
   {
@@ -41,14 +46,16 @@ const features = [
   },
 ];
 
-export default async function Landing() {
-  const { links, signedIn } = await siteContext();
+export default function Landing() {
+  const { links } = siteContext();
 
   return (
     <div className={s.page}>
-      <SiteHeader links={links} signedIn={signedIn} />
+      <JsonLd nodes={[softwareLd()]} />
+      <SkipLink />
+      <SiteHeader links={links} />
 
-      <main>
+      <main id="content">
         <section className={s.hero}>
           <div className={`${s.wrap} ${s.heroGrid}`}>
             <div>
@@ -62,8 +69,8 @@ export default async function Landing() {
                 what happened to every message.
               </p>
               <div className={s.ctaRow}>
-                <a className={s.btnPrimaryLg} href={signedIn ? '/orgs' : '/sign-in?mode=sign-up'}>
-                  {signedIn ? 'Open dashboard' : 'Start sending free'}
+                <a className={s.btnPrimaryLg} href="/sign-in?mode=sign-up">
+                  Start sending free
                 </a>
                 <a className={s.btnGhostLg} href={links.docs}>
                   Read the docs
@@ -217,8 +224,8 @@ export default async function Landing() {
             <h2>Ready to send your first email?</h2>
             <p>Create a free account and send from the sandbox in under five minutes.</p>
             <div className={s.ctaRow}>
-              <a className={s.btnLight} href={signedIn ? '/orgs' : '/sign-in?mode=sign-up'}>
-                {signedIn ? 'Open dashboard' : 'Create free account'}
+              <a className={s.btnLight} href="/sign-in?mode=sign-up">
+                Create free account
               </a>
               <a className={s.btnOutlineLight} href={`${links.docs}/quickstart.html`}>
                 Quickstart guide

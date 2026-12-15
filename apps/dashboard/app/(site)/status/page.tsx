@@ -1,12 +1,14 @@
 import type { Metadata } from 'next';
+import { pageMetadata } from '../../../lib/seo';
 import { SitePage } from '../../../components/site-chrome';
 import { checkStatus, type ComponentStatus } from '../../../lib/status';
 import s from '../../landing.module.css';
 
-export const metadata: Metadata = {
-  title: 'Status · DdotsMail',
-  description: 'Live status of the DdotsMail API and dashboard.',
-};
+export const metadata: Metadata = pageMetadata({
+  path: '/status',
+  title: 'Status',
+  description: 'Live status of the DdotsMail email API, dashboard and documentation.',
+});
 export const dynamic = 'force-dynamic';
 
 const label: Record<ComponentStatus['state'], string> = {
@@ -20,6 +22,7 @@ export default async function Status() {
   const allUp = components.every((c) => c.state === 'up');
   return (
     <SitePage
+      path="/status"
       eyebrow="Status"
       title={allUp ? 'All systems operational.' : 'Some systems need attention.'}
       lede={`Checked live at ${new Date().toISOString().replace('T', ' ').slice(0, 16)} UTC. Reload to check again.`}

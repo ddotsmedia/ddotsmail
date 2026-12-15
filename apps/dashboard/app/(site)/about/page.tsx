@@ -1,15 +1,21 @@
 import type { Metadata } from 'next';
+import { pageMetadata } from '../../../lib/seo';
 import { SitePage } from '../../../components/site-chrome';
 import s from '../../landing.module.css';
 
-export const metadata: Metadata = {
-  title: 'About · DdotsMail',
-  description: 'DdotsMail is the email API built and run by Ddotsmedia.',
-};
+export const metadata: Metadata = pageMetadata({
+  path: '/about',
+  title: 'About',
+  description:
+    'DdotsMail is the transactional email API and SMTP relay built and run by Ddotsmedia.',
+});
+// Static HTML, cached at the edge for an hour and refreshed in the background.
+export const revalidate = 3600;
 
 export default function About() {
   return (
     <SitePage
+      path="/about"
       eyebrow="About"
       title="Email infrastructure, built by Ddotsmedia."
       lede="DdotsMail started as the sending platform behind Ddotsmedia’s own products. Now it is open to every developer."

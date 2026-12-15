@@ -158,6 +158,9 @@ services:
     pull_policy: missing
     environment:
       NODE_ENV: production
+      # Status page probes (the image sets the same defaults; kept here so older images report correctly).
+      API_INTERNAL_URL: http://ddotmail-api:4500
+      DOCS_INTERNAL_URL: http://ddotmail-docs:8080
     ports: ['127.0.0.1:4500:4501']
     depends_on: [api]
     mem_limit: 384m

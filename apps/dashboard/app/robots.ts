@@ -1,14 +1,14 @@
 import type { MetadataRoute } from 'next';
-import { headers } from 'next/headers';
-import { siteLinks } from '../lib/site';
+import { siteOrigin } from '../lib/seo';
 
-export const dynamic = 'force-dynamic';
+export const revalidate = 3600;
 
-export default async function robots(): Promise<MetadataRoute.Robots> {
-  const host = (await headers()).get('host');
-  const origin = `https://app.${siteLinks(host, process.env.BASE_DOMAIN).base}`;
+/** One canonical host: the sitemap is always on the bare domain. App screens carry a noindex tag. */
+export default function robots(): MetadataRoute.Robots {
+  const origin = siteOrigin();
   return {
-    rules: { userAgent: '*', allow: '/', disallow: ['/orgs', '/api/', '/sign-in'] },
-    sitemap: `${origin}/sitemap.xml`,
+    rules: { userAgent: '*', allow: '/', disallow: ['/orgs', '/admin', '/account', '/api/'] },
+    sitemap: [`${origin}/sitemap.xml`, `${origin}/docs/sitemap.xml`],
+    host: origin,
   };
 }

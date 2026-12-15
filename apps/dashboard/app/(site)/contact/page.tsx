@@ -1,18 +1,23 @@
 import type { Metadata } from 'next';
+import { pageMetadata } from '../../../lib/seo';
 import { SitePage, siteContext } from '../../../components/site-chrome';
 import { contactEmail } from '../../../lib/public-pages';
 import s from '../../landing.module.css';
 
-export const metadata: Metadata = {
-  title: 'Contact · DdotsMail',
-  description: 'Get help with DdotsMail or talk to us about higher volumes.',
-};
+export const metadata: Metadata = pageMetadata({
+  path: '/contact',
+  title: 'Contact',
+  description: 'Get help with DdotsMail or talk to us about higher sending volumes.',
+});
+// Static HTML, cached at the edge for an hour and refreshed in the background.
+export const revalidate = 3600;
 
-export default async function Contact() {
-  const { links } = await siteContext();
+export default function Contact() {
+  const { links } = siteContext();
   const email = contactEmail(links.base);
   return (
     <SitePage
+      path="/contact"
       eyebrow="Contact"
       title="Talk to us."
       lede="We read every message. Tell us what you are building and we will get back to you."

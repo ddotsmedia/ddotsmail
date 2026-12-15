@@ -1,10 +1,15 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
+import { SITE_NAME, siteOrigin } from '../lib/seo';
 
 export const metadata: Metadata = {
-  title: 'DdotsMail',
-  description: 'Email API and SMTP relay for developers, by Ddotsmedia.',
+  metadataBase: new URL(siteOrigin()),
+  title: SITE_NAME,
+  description: 'Transactional email API and SMTP relay for developers, by Ddotsmedia.',
+  applicationName: SITE_NAME,
 };
+
+export const viewport: Viewport = { themeColor: '#f7f5ef' };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (

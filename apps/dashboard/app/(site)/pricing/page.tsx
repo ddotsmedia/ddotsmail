@@ -1,11 +1,16 @@
 import type { Metadata } from 'next';
+import { faqLd, pageMetadata } from '../../../lib/seo';
 import { SitePage } from '../../../components/site-chrome';
 import s from '../../landing.module.css';
 
-export const metadata: Metadata = {
-  title: 'Pricing · DdotsMail',
-  description: 'DdotsMail plans: start free with 3,000 emails a month. Paid plans are coming soon.',
-};
+export const metadata: Metadata = pageMetadata({
+  path: '/pricing',
+  title: 'Pricing: transactional email API, free to start',
+  description:
+    'DdotsMail plans: start free with 3,000 emails a month and every feature included. Paid plans are coming soon.',
+});
+// Static HTML, cached at the edge for an hour and refreshed in the background.
+export const revalidate = 3600;
 
 const yes = '✓';
 const rows: [string, string, string, string][] = [
@@ -52,6 +57,8 @@ const faq: [string, string][] = [
 export default function Pricing() {
   return (
     <SitePage
+      path="/pricing"
+      ld={[faqLd(faq)]}
       eyebrow="Pricing"
       title="Simple plans that start free."
       lede="Every plan gets the full API, SMTP, templates, webhooks and logs. Plans differ only in how much you send."

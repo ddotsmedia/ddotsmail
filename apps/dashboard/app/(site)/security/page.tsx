@@ -1,18 +1,24 @@
 import type { Metadata } from 'next';
+import { pageMetadata } from '../../../lib/seo';
 import { SitePage, siteContext } from '../../../components/site-chrome';
 import { contactEmail } from '../../../lib/public-pages';
 import s from '../../landing.module.css';
 
-export const metadata: Metadata = {
-  title: 'Security · DdotsMail',
-  description: 'How DdotsMail protects your account, your keys and your data.',
-};
+export const metadata: Metadata = pageMetadata({
+  path: '/security',
+  title: 'Security',
+  description:
+    'How DdotsMail protects your account, your keys and your data: tenant isolation, scoped keys, two-factor sign-in and an audit log.',
+});
+// Static HTML, cached at the edge for an hour and refreshed in the background.
+export const revalidate = 3600;
 
-export default async function Security() {
-  const { links } = await siteContext();
+export default function Security() {
+  const { links } = siteContext();
   const email = contactEmail(links.base);
   return (
     <SitePage
+      path="/security"
       eyebrow="Security"
       title="How we protect your account and your mail."
       lede="A summary of the controls built into DdotsMail. It describes how the service works today and is not a certification."
