@@ -76,6 +76,12 @@ export default function AdminUser({ params }: { params: Promise<{ id: string }> 
           >
             {u.isPlatformAdmin ? 'Remove platform admin' : 'Make platform admin'}
           </button>
+          {!u.emailVerified && (
+            <ReasonButton
+              label="Mark email verified"
+              onSubmit={(reason) => void act.run(`${base}/verify-email`, 'POST', { reason })}
+            />
+          )}
         </div>
         <div style={{ marginTop: '1rem' }}>
           <TypedConfirm

@@ -234,6 +234,38 @@ describe('users', () => {
     expect((await t.req(u.cookie, 'GET', '/v1/admin/me')).status).toBe(404);
   });
 
+  it('mark email verified needs a reason, is audited and lets the user sign in', async () => {
+    const r = await t.app.inject({
+      method: 'POST',
+      url: '/auth/sign-up/email',
+      payload: { email: 'nomail@example.com', password: 'correct horse battery staple', name: 'n' },
+      headers: { origin: ORIGIN },
+    });
+    expect(r.statusCode).toBeLessThan(300);
+    expect((await signIn('nomail@example.com')).statusCode).toBe(403);
+    const list = (await t.req(admin, 'GET', '/v1/admin/users?q=nomail%40')).body.data as {
+      id: string;
+    }[];
+    const id = list[0]!.id;
+    expect((await t.req(admin, 'POST', `/v1/admin/users/${id}/verify-email`, {})).status).toBe(400);
+    expect(
+      (
+        await t.req(admin, 'POST', `/v1/admin/users/${id}/verify-email`, {
+          reason: 'no mailbox yet',
+        })
+      ).status,
+    ).toBe(200);
+    expect((await signIn('nomail@example.com')).statusCode).toBe(200);
+    const log = (await t.req(admin, 'GET', '/v1/admin/audit-log')).body.data as {
+      action: string;
+    }[];
+    expect(log.some((e) => e.action === 'admin.user.email_verified')).toBe(true);
+    expect(
+      (await t.req(cust.cookie, 'POST', `/v1/admin/users/${id}/verify-email`, { reason: 'x y z' }))
+        .status,
+    ).toBe(404);
+  });
+
   it('delete is refused for sole owners and needs the email typed', async () => {
     expect(
       (

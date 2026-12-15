@@ -172,6 +172,7 @@ export class AdminUsersController {
     @Body(new ZodPipe(grantBody)) b: z.infer<typeof grantBody>,
   ) {
     const id = uuid404(idRaw);
+    // The caller is an admin and cannot demote themselves, so the last admin is never removed.
     if (id === a.userId && !b.grant)
       throw new BadRequestException('You cannot remove your own admin access');
     await this.exists(id);
@@ -184,6 +185,39 @@ export class AdminUsersController {
         targetId: id,
       });
       return { data: { id, isPlatformAdmin: b.grant } };
+    });
+  }
+
+  /**
+   * Marks the user's email as verified without the email link, for addresses that cannot receive
+   * mail yet. The reason is kept in the audit log.
+   */
+  @Post(':id/verify-email')
+  @HttpCode(200)
+  @PlatformAdmin()
+  async verifyEmail(
+    @CurrentAdmin() a: AdminUser,
+    @Param('id') idRaw: string,
+    @Body(new ZodPipe(reasonBody)) b: z.infer<typeof reasonBody>,
+  ) {
+    const id = uuid404(idRaw);
+    return this.db.transaction(async (tx) => {
+      const [user] = await tx
+        .select({ email: u.email, emailVerified: u.emailVerified })
+        .from(u)
+        .where(eq(u.id, id));
+      if (!user) throw new NotFoundException();
+      if (!user.emailVerified) {
+        await tx.update(u).set({ emailVerified: true }).where(eq(u.id, id));
+        await adminAudit(tx, {
+          adminId: a.userId,
+          action: 'user.email_verified',
+          targetType: 'user',
+          targetId: id,
+          metadata: { email: user.email, reason: b.reason },
+        });
+      }
+      return { data: { id, emailVerified: true } };
     });
   }
 
