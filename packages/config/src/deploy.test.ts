@@ -159,4 +159,18 @@ describe('image size discipline', () => {
     expect(read('scripts/cleanup-images.sh')).toContain('--apply');
     expect(read('RUNBOOK.md')).toContain('Never run `docker system prune`');
   });
+  it('the deploy workflow is manual only and the deploy scripts stay inside the ddotmail project', () => {
+    const wf = parse(rootRead('.github/workflows/deploy.yml')) as { on: Record<string, unknown> };
+    expect(Object.keys(wf.on)).toEqual(['workflow_dispatch']);
+    const remote = read('scripts/remote-deploy.sh');
+    const entry = read('scripts/deploy-entry.sh');
+    for (const t of [remote, entry, rootRead('.github/workflows/deploy.yml')]) {
+      expect(t).not.toMatch(/prune|down -v|--volumes|rm -rf|git (reset|push|checkout)/);
+    }
+    expect(remote).toContain('docker compose -p ddotmail');
+    expect(remote).toContain('rolling back to');
+    expect(entry).toContain('--ff-only');
+    expect(entry).toContain('^v[0-9]');
+    expect(read('RUNBOOK.md')).toContain('command=\\"/opt/ddotmail/deploy-entry.sh\\"');
+  });
 });
