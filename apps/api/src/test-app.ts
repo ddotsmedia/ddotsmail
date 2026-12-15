@@ -60,6 +60,7 @@ export async function createTestApp(opts: TestAppOptions = {}): Promise<TestApp>
           trustedOrigins: ['http://localhost:4501'],
           production: false,
           signupEnabled: opts.signupEnabled,
+          webhookResolver: async () => [{ address: '93.184.216.34', family: 4 as const }],
         },
         opts.extraControllers,
       ),

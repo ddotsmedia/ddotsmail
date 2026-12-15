@@ -12,12 +12,19 @@ export type Tenant = {
     environmentId: string;
     keyId: string;
     messageId: string;
+    endpointId: string;
+    suppressionId: string;
   };
   token: string;
 };
 
 /** Sample bodies for write routes, keyed "METHOD /path". A missing entry fails the suite on purpose. */
 export const SAMPLE_BODIES: Record<string, object> = {
+  'POST /v1/orgs/:orgId/suppressions': { address: 'sample@example.com' },
+  'POST /v1/orgs/:orgId/projects/:projectId/environments/:environmentId/webhooks': {
+    url: 'https://hooks.example.com/sample',
+    events: ['*'],
+  },
   'POST /v1/emails': { from: 'a@iso.dev', to: ['x@example.com'], subject: 's', text: 't' },
   'POST /v1/orgs': { name: 'Iso', slug: 'iso-sample' },
   'POST /v1/orgs/:orgId/projects': { name: 'N', slug: 'n-sample' },
@@ -55,10 +62,30 @@ export async function seedTenant(t: TestApp, label: string): Promise<Tenant> {
     headers: { authorization: `Bearer ${key.body.data.token}` },
   });
   const messageId = sent.json().data.id as string;
+  const envBase = `/v1/orgs/${orgId}/projects/${projectId}/environments/${environmentId}`;
+  const endpointId = (
+    await t.req(cookie, 'POST', `${envBase}/webhooks`, {
+      url: `https://hooks.${label}.example.com/in`,
+      events: ['*'],
+    })
+  ).body.data.id as string;
+  const suppressionId = (
+    await t.req(cookie, 'POST', `/v1/orgs/${orgId}/suppressions`, {
+      address: `blocked@${label}.example.com`,
+    })
+  ).body.data.id as string;
   return {
     cookie,
     userId,
-    ids: { orgId, projectId, environmentId, keyId: key.body.data.id, messageId },
+    ids: {
+      orgId,
+      projectId,
+      environmentId,
+      keyId: key.body.data.id,
+      messageId,
+      endpointId,
+      suppressionId,
+    },
     token: key.body.data.token,
   };
 }
@@ -138,7 +165,7 @@ function safeJson(s: string): unknown {
 
 async function snapshot(t: TestApp, b: Tenant): Promise<Json> {
   const org = b.ids.orgId;
-  const [projects, envs, keys, audit] = await Promise.all([
+  const [projects, envs, keys, audit, hooks, sups] = await Promise.all([
     t.db.admin.select().from(schema.projects).where(eq(schema.projects.organizationId, org)),
     t.db.admin
       .select()
@@ -152,6 +179,14 @@ async function snapshot(t: TestApp, b: Tenant): Promise<Json> {
       .select({ id: schema.auditLogs.id })
       .from(schema.auditLogs)
       .where(eq(schema.auditLogs.organizationId, org)),
+    t.db.admin
+      .select({ id: schema.webhookEndpoints.id, status: schema.webhookEndpoints.status })
+      .from(schema.webhookEndpoints)
+      .where(eq(schema.webhookEndpoints.organizationId, org)),
+    t.db.admin
+      .select({ id: schema.suppressions.id })
+      .from(schema.suppressions)
+      .where(eq(schema.suppressions.organizationId, org)),
   ]);
-  return { projects, envs, keys, audit };
+  return { projects, envs, keys, audit, hooks, sups };
 }

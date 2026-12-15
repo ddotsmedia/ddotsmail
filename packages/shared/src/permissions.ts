@@ -17,6 +17,10 @@ export const PERMISSIONS = [
   'apikey:create',
   'apikey:revoke',
   'audit:read',
+  'webhook:read',
+  'webhook:manage',
+  'suppression:read',
+  'suppression:manage',
   'billing:read',
   'billing:manage',
 ] as const;
@@ -39,8 +43,20 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     'apikey:read',
     'apikey:create',
     'apikey:revoke',
+    'webhook:read',
+    'webhook:manage',
+    'suppression:read',
+    'suppression:manage',
   ],
-  viewer: ['org:read', 'member:read', 'project:read', 'environment:read', 'apikey:read'],
+  viewer: [
+    'org:read',
+    'member:read',
+    'project:read',
+    'environment:read',
+    'apikey:read',
+    'webhook:read',
+    'suppression:read',
+  ],
   billing: ['org:read', 'member:read', 'billing:read', 'billing:manage'],
 };
 

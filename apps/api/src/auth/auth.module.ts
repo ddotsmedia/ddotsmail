@@ -12,6 +12,8 @@ export type AuthModuleOptions = {
   trustedOrigins: string[];
   production: boolean;
   signupEnabled?: boolean;
+  /** Test seam: DNS resolver used to validate webhook URLs. */
+  webhookResolver?: import('@ddotmail/engine').Resolver;
 };
 
 @Global()
