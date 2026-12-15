@@ -3,7 +3,7 @@
 ARG NODE_IMAGE=node:26-alpine
 
 FROM ${NODE_IMAGE} AS build
-RUN corepack enable
+RUN npm install -g pnpm@10.28.0 --no-fund --no-audit && npm cache clean --force
 WORKDIR /repo
 # Rewrites are fixed at build time: point /api/* at the API service on the compose network.
 ARG API_INTERNAL_URL=http://api:4500

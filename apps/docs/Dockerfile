@@ -4,7 +4,7 @@ ARG NODE_IMAGE=node:26-alpine
 ARG NGINX_IMAGE=nginxinc/nginx-unprivileged:1.27-alpine
 
 FROM ${NODE_IMAGE} AS build
-RUN corepack enable
+RUN npm install -g pnpm@10.28.0 --no-fund --no-audit && npm cache clean --force
 WORKDIR /repo
 COPY . .
 RUN pnpm install --frozen-lockfile --filter @ddotmail/docs... && pnpm --filter @ddotmail/docs build
