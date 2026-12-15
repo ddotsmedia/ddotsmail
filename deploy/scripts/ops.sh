@@ -2,7 +2,7 @@
 # Server-side operations behind the GitHub Actions workflows. Only touches the `ddotmail` compose project, files named
 # ddotmail-* and certbot lineages ddotmail-*. It never cleans up images, never removes volumes, never overwrites an
 # existing .env or another site's file, and never prints a secret (an Actions log of a public repository is public).
-# Usage: ops.sh status | logs <service> | install <tag> | nginx-http | certs | nginx-ssl | smtp-open | smtp-close
+# Usage: ops.sh status | netcheck | logs <service> | install <tag> | nginx-http | certs | nginx-ssl | smtp-open | smtp-close
 set -euo pipefail
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$root"
@@ -78,6 +78,23 @@ status)
   echo "== dns (from this host)"
   dom="$domain_default"; [ -f deploy/.env ] && dom="$(domain)"
   for h in api app docs smtp; do echo "$h.$dom: $(getent hosts "$h.$dom" 2>/dev/null | awk '{print $1}')"; done
+  ;;
+
+netcheck)
+  # Read-only: why can containers on ddotmail_net not reach each other? Prints only rules that mention our subnet,
+  # DROP/REJECT lines and chain policies.
+  echo "== connectivity inside ddotmail_net (throwaway container, removed afterwards)"
+  docker run --rm --network ddotmail_net --label project=ddotmail --entrypoint sh postgres:16-alpine -c \
+    'nc -zv -w3 postgres 5432 2>&1; nc -zv -w3 redis 6379 2>&1' || true
+  echo "== network"; docker network inspect ddotmail_net --format '{{.Driver}} {{range .IPAM.Config}}{{.Subnet}} {{end}}opts={{.Options}}' || true
+  echo "== routes for 172.29"; ip route | grep -E '172\.29' || echo none
+  echo "== docker firewall backend"; docker info 2>/dev/null | grep -iE 'firewall|Server Version' || true
+  echo "== daemon.json keys"; { [ -f /etc/docker/daemon.json ] && grep -oE '"[a-z-]+"[[:space:]]*:' /etc/docker/daemon.json | tr -d '\n'; echo; } || true
+  echo "== bridge netfilter"; sysctl net.bridge.bridge-nf-call-iptables net.ipv4.ip_forward 2>&1 || true
+  echo "== iptables policies and drops"; iptables -S 2>/dev/null | grep -E '^-P|172\.29|DROP|REJECT' | grep -vE 'ufw-(user|logging)' | head -30 || true
+  echo "== DOCKER-USER"; iptables -S DOCKER-USER 2>/dev/null | head -10 || true
+  echo "== nft tables"; nft list tables 2>/dev/null | head -10 || true
+  echo "== ufw default routed policy"; ufw status verbose 2>/dev/null | grep -iE 'default' || true
   ;;
 
 logs)

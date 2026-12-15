@@ -79,3 +79,4 @@ Versions: latest stable; TS 7 / NestJS 12 fall back to TS 6 / NestJS 11 only if 
 - Ops via GitHub Actions only: ssh forced-command verbs (status, install, deploy, nginx-http, certs, nginx-ssl, smtp-open/close), workflows vps-*.yml, ops.sh; RUNBOOK rewritten; only the key bootstrap is manual.
 - Compose: postgres and redis run without no-new-privileges (entrypoint exec failed with 'operation not permitted' on the VPS); redis also gets CHOWN.
 - Compose: no-new-privileges removed everywhere (breaks container entrypoints on the VPS). ops.sh: nginx probe by Host header in status, nginx-http and nginx-ssl (before/after).
+- vps netcheck report (container networking and firewall rules mentioning our subnet) after migrate ETIMEDOUT between containers on ddotmail_net.
