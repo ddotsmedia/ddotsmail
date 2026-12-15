@@ -2,6 +2,7 @@
 import { use, useState, type FormEvent } from 'react';
 import { api } from '../../../../../../../../lib/api';
 import { useApi } from '../../../../../../../../lib/use-api';
+import { WebhooksSection } from '../../../../../../../../components/webhooks-section';
 
 type Key = {
   id: string;
@@ -223,6 +224,7 @@ export default function EnvironmentPage({
         </form>
       </section>
       <SmtpSection base={`${base.replace(/\/keys$/, '')}/smtp-credentials`} />
+      <WebhooksSection base={`${base.replace(/\/keys$/, '')}/webhooks`} />
     </>
   );
 }
