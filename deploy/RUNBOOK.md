@@ -110,7 +110,7 @@ Checks and setup, all through GitHub Actions:
 
 1. `vps-status` report `mailcheck` (read-only): outbound 25, PTR, blocklists, public DNS records.
 2. At the hosting provider (IONOS for 194.164.151.202): ask for outbound port 25 to be unblocked, and set reverse DNS (PTR) of the IP to `mail.<domain>`.
-3. `vps-smtp` (or `vps-mail`) action `dkim-init` (YES): creates `/opt/ddotmail/dkim/<domain>.pem` once and prints the `ddotmail._domainkey.<domain>` TXT record for the platform's own mail (account emails).
+3. `vps-smtp` (or `vps-mail`) action `dkim-init` (YES): creates the key once in the `ddotmail_dkim` volume and prints the `ddotmail._domainkey.<domain>` TXT record for the platform's own mail (account emails).
 4. DNS for the platform domain:
    - `mail.<domain>` A 194.164.151.202 (must match the PTR)
    - `spf.<domain>` TXT `v=spf1 ip4:194.164.151.202 -all` (customer domains include it)

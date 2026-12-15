@@ -491,18 +491,21 @@ mailcheck)
   ;;
 
 dkim-init)
-  # Creates the platform domain's DKIM key once (never replaced), readable by the containers' node user only, and prints
-  # the public TXT record to publish. The private key never leaves this host.
-  dom="$(domain)"; dir=/opt/ddotmail/dkim; key="$dir/$dom.pem"
-  install -d -m 750 -o root -g 1000 "$dir"
-  if [ -f "$key" ]; then echo "key exists: $key (left untouched)"; else
-    ( umask 077; openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out "$key.tmp" 2>/dev/null ) && mv "$key.tmp" "$key"
-    echo "key created: $key"
+  # Creates the platform domain's DKIM key once (never replaced) in the ddotmail_dkim volume, readable by the containers'
+  # node user only, and prints the public TXT record to publish. The private key never leaves this host.
+  dom="$(domain)"; sel="$(val PLATFORM_DKIM_SELECTOR)"; sel="${sel:-ddotmail}"
+  docker volume create --label project=ddotmail ddotmail_dkim >/dev/null
+  kv() { docker run --rm -i --label project=ddotmail -v ddotmail_dkim:/k --entrypoint sh postgres:16-alpine -c "$1"; }
+  if kv "test -s /k/$dom.pem"; then echo "key exists in volume ddotmail_dkim (left untouched)"; else
+    tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
+    ( umask 077; openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out "$tmp/k.pem" 2>/dev/null )
+    kv "umask 077; cat > /k/$dom.pem.tmp && chown 1000:1000 /k/$dom.pem.tmp && chmod 400 /k/$dom.pem.tmp && mv /k/$dom.pem.tmp /k/$dom.pem" < "$tmp/k.pem"
+    echo "key created in volume ddotmail_dkim"
   fi
-  chown root:1000 "$key"; chmod 640 "$key"
-  sel="$(val PLATFORM_DKIM_SELECTOR)"; sel="${sel:-ddotmail}"
   echo "== publish this TXT record"
-  printf '%s._domainkey.%s TXT "v=DKIM1; k=rsa; p=%s"\n' "$sel" "$dom" "$(openssl pkey -in "$key" -pubout -outform DER 2>/dev/null | base64 -w0)"
+  printf '%s._domainkey.%s TXT "v=DKIM1; k=rsa; p=%s"\n' "$sel" "$dom" \
+    "$(kv "cat /k/$dom.pem" | openssl pkey -pubout -outform DER 2>/dev/null | base64 -w0)"
+  echo "restart the api and worker (deploy workflow, same tag) so the worker loads the key"
   ;;
 
 bounce-open)

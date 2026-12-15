@@ -96,7 +96,7 @@ services:
       DKIM_KEY_DIR: /run/ddotmail/dkim
     ports: ['127.0.0.1:4501:4500']
     volumes:
-      - /opt/ddotmail/dkim:/run/ddotmail/dkim:ro
+      - ddotmail_dkim:/run/ddotmail/dkim:ro
     depends_on:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }
@@ -131,7 +131,7 @@ services:
     # 4506 is the receive-only bounce listener; public port 25 only through compose.bounce-public.yml.
     ports: ['127.0.0.1:4503:4503', '127.0.0.1:4506:4506']
     volumes:
-      - /opt/ddotmail/dkim:/run/ddotmail/dkim:ro
+      - ddotmail_dkim:/run/ddotmail/dkim:ro
     depends_on:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }
@@ -190,6 +190,9 @@ volumes:
     name: ddotmail_pgdata
   ddotmail_redisdata:
     name: ddotmail_redisdata
+  # Platform DKIM key (ops.sh dkim-init). A named volume: the host's Docker cannot bind-mount from /opt.
+  ddotmail_dkim:
+    name: ddotmail_dkim
 
 networks:
   ddotmail_net:
