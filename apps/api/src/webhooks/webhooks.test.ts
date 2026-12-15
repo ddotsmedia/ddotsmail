@@ -19,6 +19,7 @@ beforeAll(async () => {
   ).body.data.id;
   const envs = await t.req(cookie, 'GET', `/v1/orgs/${orgId}/projects/${projectId}/environments`);
   const envId = envs.body.data.find((e: Json) => e.name === 'production').id;
+  await t.verifyDomain(orgId, projectId, 'acme.dev');
   const env = `/v1/orgs/${orgId}/projects/${projectId}/environments/${envId}`;
   base = `${env}/webhooks`;
   sup = `/v1/orgs/${orgId}/suppressions`;

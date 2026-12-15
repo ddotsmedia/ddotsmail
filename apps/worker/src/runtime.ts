@@ -10,7 +10,9 @@ import {
   dispatchDue,
   enqueueSend,
   processMessage,
+  recheckDueDomains,
   relayOutbox,
+  systemDnsResolver,
   sweepStuck,
 } from '@ddotmail/engine';
 import { ResendAdapter, type ProviderAdapter } from '@ddotmail/providers';
@@ -24,7 +26,15 @@ export type WorkerConfig = {
   authSecret: string;
   /** Test hook: use this adapter instead of building one from config. */
   provider?: ProviderAdapter;
-  intervals?: { relayMs?: number; dueMs?: number; sweepMs?: number; webhookMs?: number };
+  intervals?: {
+    relayMs?: number;
+    dueMs?: number;
+    sweepMs?: number;
+    webhookMs?: number;
+    domainsMs?: number;
+  };
+  /** Test hook: replaces the system DNS resolver used for domain re-checks. */
+  dnsResolver?: import('@ddotmail/engine').DnsResolver;
   /** Test hook: replaces the SSRF-safe HTTP poster. */
   webhookPoster?: import('@ddotmail/engine').Poster;
   sweepOlderThanMs?: number;
@@ -81,6 +91,9 @@ export async function startWorker(c: WorkerConfig): Promise<RunningWorker> {
   };
   const post = c.webhookPoster ?? createSafePoster({ allowHttp: !c.production });
   const timers = [
+    every(c.intervals?.domainsMs ?? 60_000, () =>
+      recheckDueDomains(db, c.dnsResolver ?? systemDnsResolver),
+    ),
     every(c.intervals?.webhookMs ?? 2000, () =>
       deliverDueWebhooks({ db, post, authSecret: c.authSecret }),
     ),

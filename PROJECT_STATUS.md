@@ -42,3 +42,7 @@ Versions: latest stable; TS 7 / NestJS 12 fall back to TS 6 / NestJS 11 only if 
 - T5.3 sonnet: done. Endpoint CRUD (secret shown once, AES-256-GCM sealed), signed deliveries (DdotMail-Signature t=,v1=), SSRF-safe sender (resolve + pin + no redirects + caps), worker delivery loop with SKIP LOCKED, backoff over ~24h, auto-disable. SSRF corpus and signature vectors in tests.
 - T5.4 sonnet: done. Suppressions (auto on hard bounce/complaint; manual add/remove audited), enforced at submit and again at send time.
 - T5.5 sonnet: done. docs/security/m5-review.md (L11-L18 logged).
+- T6.1 sonnet: done. domains + domain_dns_records (RLS), register returns SPF/DKIM/ownership/DMARC records, per-domain RSA-2048 DKIM sealed at rest, project and API-key (/v1/domains) routes, audit.
+- T6.2 sonnet: done. checkDomain with injectable resolver (inconclusive lookups never flip status, 72h give-up, 6h verified recheck), worker recheck loop. Real DNS not exercised (needs a domain you control; queued manual item).
+- T6.3 sonnet: done. Send gate on verified domain/subdomain of the project, one org per verified name (unique index + checker). docs/security/m6-review.md (L19-L23).
+- M6 COMPLETE. 14 turbo tasks green (engine 126, api 84). One timing flake in chaos.test.ts under full parallel load, passed on reruns (L23).

@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
-import { and, eq, schema, uuidv7, withTenant, type Db, type Tx } from '@ddotmail/db';
-import { fanOutEvents, findSuppressed } from '@ddotmail/engine';
+import { and, eq, isNull, schema, sql, uuidv7, withTenant, type Db, type Tx } from '@ddotmail/db';
+import { fanOutEvents, findSuppressed, fromDomain } from '@ddotmail/engine';
 import type { SubmitEmailInput } from '@ddotmail/shared';
 
 export type SubmitContext = {
@@ -29,6 +29,17 @@ export class IdempotencyConflictError extends Error {
 }
 
 export class InvalidEnvironmentError extends Error {}
+
+/** The From domain is not a verified domain of this project. */
+export class DomainNotVerifiedError extends Error {
+  constructor(readonly domain: string | null) {
+    super(
+      domain
+        ? `The sending domain ${domain} is not verified for this project`
+        : 'The From address has no valid domain',
+    );
+  }
+}
 
 const IDEMPOTENCY_TTL_MS = 24 * 3600 * 1000;
 
@@ -75,6 +86,27 @@ export async function submitEmail(
         ),
       );
     if (!env) throw new InvalidEnvironmentError();
+
+    // Send gate: real environments may only send from a verified domain (or a subdomain of one) of this project.
+    if (!env.sandbox) {
+      const fd = fromDomain(input.from);
+      const ok = fd
+        ? await tx
+            .select({ id: schema.domains.id })
+            .from(schema.domains)
+            .where(
+              and(
+                eq(schema.domains.organizationId, ctx.orgId),
+                eq(schema.domains.projectId, ctx.projectId),
+                eq(schema.domains.status, 'verified'),
+                isNull(schema.domains.deletedAt),
+                sql`(${schema.domains.name} = ${fd} or ${fd} like '%.' || ${schema.domains.name})`,
+              ),
+            )
+            .limit(1)
+        : [];
+      if (ok.length === 0) throw new DomainNotVerifiedError(fd);
+    }
 
     let idemId: string | undefined;
     if (ctx.idempotencyKey) {

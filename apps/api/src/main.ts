@@ -20,6 +20,7 @@ async function bootstrap() {
       trustedOrigins: [env.DASHBOARD_PUBLIC_URL],
       production,
       signupEnabled: signupEnabled(env),
+      baseDomain: env.BASE_DOMAIN,
       resendWebhookSecret: env.RESEND_WEBHOOK_SECRET,
     }),
     new FastifyAdapter(),

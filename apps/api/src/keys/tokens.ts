@@ -7,3 +7,9 @@ export type WebhookOpts = {
 };
 export const INBOUND_SECRETS = Symbol('INBOUND_SECRETS');
 export type InboundSecrets = { resend?: string };
+export const DOMAIN_OPTS = Symbol('DOMAIN_OPTS');
+export type DomainOpts = {
+  authSecret: string;
+  baseDomain: string;
+  resolver: import('@ddotmail/engine').DnsResolver;
+};

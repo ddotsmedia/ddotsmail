@@ -50,6 +50,7 @@ beforeAll(async () => {
     .body.data as Json[];
   prodEnv = envs.find((e) => e.name === 'production').id;
   devEnv = envs.find((e) => e.name === 'development').id; // sandbox
+  await t.verifyDomain(orgId, projectId, 'acme.dev');
   prodToken = await newKey(prodEnv, ['emails:send', 'emails:read']);
   devToken = await newKey(devEnv, ['emails:send', 'emails:read']);
   readOnlyToken = await newKey(prodEnv, ['emails:read']);

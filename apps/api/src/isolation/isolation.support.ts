@@ -14,12 +14,17 @@ export type Tenant = {
     messageId: string;
     endpointId: string;
     suppressionId: string;
+    domainId: string;
   };
   token: string;
 };
 
 /** Sample bodies for write routes, keyed "METHOD /path". A missing entry fails the suite on purpose. */
 export const SAMPLE_BODIES: Record<string, object> = {
+  'POST /v1/orgs/:orgId/projects/:projectId/domains': { name: 'sample-new.example.org' },
+  'POST /v1/orgs/:orgId/projects/:projectId/domains/:domainId/verify': {},
+  'POST /v1/domains/:domainId/verify': {},
+  'POST /v1/domains': { name: 'sample-key.example.org' },
   'POST /v1/orgs/:orgId/suppressions': { address: 'sample@example.com' },
   'POST /v1/orgs/:orgId/projects/:projectId/environments/:environmentId/webhooks': {
     url: 'https://hooks.example.com/sample',
@@ -50,11 +55,12 @@ export async function seedTenant(t: TestApp, label: string): Promise<Tenant> {
     `/v1/orgs/${orgId}/projects/${projectId}/environments/${environmentId}/keys`,
     { name: 'k', scopes: ['emails:send', 'emails:read'] },
   );
+  await t.verifyDomain(orgId, projectId, `${label}.iso.dev`);
   const sent = await t.app.inject({
     method: 'POST',
     url: '/v1/emails',
     payload: {
-      from: 'a@iso.dev',
+      from: `a@${label}.iso.dev`,
       to: [`rcpt@${label}.example.com`],
       subject: `secret-${label}`,
       text: 'x',
@@ -67,6 +73,11 @@ export async function seedTenant(t: TestApp, label: string): Promise<Tenant> {
     await t.req(cookie, 'POST', `${envBase}/webhooks`, {
       url: `https://hooks.${label}.example.com/in`,
       events: ['*'],
+    })
+  ).body.data.id as string;
+  const domainId = (
+    await t.req(cookie, 'POST', `/v1/orgs/${orgId}/projects/${projectId}/domains`, {
+      name: `${label}-sample.example.com`,
     })
   ).body.data.id as string;
   const suppressionId = (
@@ -85,6 +96,7 @@ export async function seedTenant(t: TestApp, label: string): Promise<Tenant> {
       messageId,
       endpointId,
       suppressionId,
+      domainId,
     },
     token: key.body.data.token,
   };
@@ -165,7 +177,7 @@ function safeJson(s: string): unknown {
 
 async function snapshot(t: TestApp, b: Tenant): Promise<Json> {
   const org = b.ids.orgId;
-  const [projects, envs, keys, audit, hooks, sups] = await Promise.all([
+  const [projects, envs, keys, audit, hooks, sups, doms] = await Promise.all([
     t.db.admin.select().from(schema.projects).where(eq(schema.projects.organizationId, org)),
     t.db.admin
       .select()
@@ -187,6 +199,10 @@ async function snapshot(t: TestApp, b: Tenant): Promise<Json> {
       .select({ id: schema.suppressions.id })
       .from(schema.suppressions)
       .where(eq(schema.suppressions.organizationId, org)),
+    t.db.admin
+      .select({ id: schema.domains.id, status: schema.domains.status, d: schema.domains.deletedAt })
+      .from(schema.domains)
+      .where(eq(schema.domains.organizationId, org)),
   ]);
-  return { projects, envs, keys, audit, hooks, sups };
+  return { projects, envs, keys, audit, hooks, sups, doms };
 }

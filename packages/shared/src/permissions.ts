@@ -21,6 +21,8 @@ export const PERMISSIONS = [
   'webhook:manage',
   'suppression:read',
   'suppression:manage',
+  'domain:read',
+  'domain:manage',
   'billing:read',
   'billing:manage',
 ] as const;
@@ -47,6 +49,8 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     'webhook:manage',
     'suppression:read',
     'suppression:manage',
+    'domain:read',
+    'domain:manage',
   ],
   viewer: [
     'org:read',
@@ -56,6 +60,7 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     'apikey:read',
     'webhook:read',
     'suppression:read',
+    'domain:read',
   ],
   billing: ['org:read', 'member:read', 'billing:read', 'billing:manage'],
 };

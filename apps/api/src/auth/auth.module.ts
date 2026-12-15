@@ -12,6 +12,9 @@ export type AuthModuleOptions = {
   trustedOrigins: string[];
   production: boolean;
   signupEnabled?: boolean;
+  baseDomain?: string;
+  /** Test seam: DNS resolver used to verify sending domains. */
+  dnsResolver?: import('@ddotmail/engine').DnsResolver;
   /** Svix signing secret of the Resend webhook (`whsec_...`). Unset = inbound endpoint disabled. */
   resendWebhookSecret?: string;
   /** Test seam: DNS resolver used to validate webhook URLs. */

@@ -1,4 +1,5 @@
 import { Module, type DynamicModule, type Type } from '@nestjs/common';
+import { systemDnsResolver } from '@ddotmail/engine';
 import { HealthModule } from './health.module.js';
 import { APP_GUARD } from '@nestjs/core';
 import { AccessGuard } from './access/access.guard.js';
@@ -6,9 +7,11 @@ import { createHmac } from 'node:crypto';
 import { AuditController } from './audit/audit.controller.js';
 import { KeysController } from './keys/keys.controller.js';
 import { WhoamiController } from './keys/whoami.controller.js';
-import { KEY_PEPPER, WEBHOOK_OPTS, INBOUND_SECRETS } from './keys/tokens.js';
+import { KEY_PEPPER, WEBHOOK_OPTS, INBOUND_SECRETS, DOMAIN_OPTS } from './keys/tokens.js';
 import { WebhooksController } from './webhooks/webhooks.controller.js';
 import { InboundWebhooksController } from './webhooks/inbound.controller.js';
+import { DomainsService } from './domains/domains.service.js';
+import { DomainsController, ApiDomainsController } from './domains/domains.controller.js';
 import { SuppressionsController } from './webhooks/suppressions.controller.js';
 import { APP_FILTER } from '@nestjs/core';
 import { ProblemFilter } from './access/problem.filter.js';
@@ -34,6 +37,8 @@ export class AppModule {
         WebhooksController,
         SuppressionsController,
         InboundWebhooksController,
+        DomainsController,
+        ApiDomainsController,
         ...extraControllers,
       ],
       providers: [
@@ -54,6 +59,15 @@ export class AppModule {
           },
         },
         { provide: INBOUND_SECRETS, useValue: { resend: auth.resendWebhookSecret } },
+        {
+          provide: DOMAIN_OPTS,
+          useValue: {
+            authSecret: auth.secret,
+            baseDomain: auth.baseDomain ?? 'localhost',
+            resolver: auth.dnsResolver ?? systemDnsResolver,
+          },
+        },
+        DomainsService,
         RouteRegistry,
       ],
     };
