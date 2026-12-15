@@ -29,6 +29,16 @@ import { RouteRegistry } from './access/route-registry.js';
 import { OrgsController } from './orgs/orgs.controller.js';
 import { ProjectsController } from './orgs/projects.controller.js';
 import { AuthModule, type AuthModuleOptions } from './auth/auth.module.js';
+import { AdminOrgsController, AdminUsersController } from './admin/tenants.controller.js';
+import {
+  AdminAbuseController,
+  AdminApiKeysController,
+  AdminDeliverabilityController,
+  AdminDomainsController,
+  AdminEmailsController,
+  AdminWebhooksController,
+} from './admin/resources.controller.js';
+import { AdminPlatformController, PublicPlatformController } from './admin/platform.controller.js';
 
 @Module({})
 export class AppModule {
@@ -55,6 +65,16 @@ export class AppModule {
         TemplatesController,
         ApiTemplatesController,
         ApiDomainsController,
+        AdminPlatformController,
+        AdminUsersController,
+        AdminOrgsController,
+        AdminDomainsController,
+        AdminApiKeysController,
+        AdminEmailsController,
+        AdminDeliverabilityController,
+        AdminAbuseController,
+        AdminWebhooksController,
+        PublicPlatformController,
         ...extraControllers,
       ],
       providers: [

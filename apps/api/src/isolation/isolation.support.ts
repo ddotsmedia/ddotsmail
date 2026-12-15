@@ -152,7 +152,7 @@ export async function runIsolation(t: TestApp, a: Tenant, b: Tenant): Promise<Vi
   const routes: RouteInfo[] = t.app
     .get(RouteRegistry)
     .list()
-    .filter((r) => r.rule && r.rule.kind !== 'public');
+    .filter((r) => r.rule && r.rule.kind !== 'public' && r.rule.kind !== 'platform_admin');
   const bIds = Object.values(b.ids);
   const leaks = (body: unknown) => bIds.filter((id) => JSON.stringify(body).includes(id));
   const bBefore = await snapshot(t, b);

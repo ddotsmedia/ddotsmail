@@ -2,6 +2,8 @@ export class ApiError extends Error {
   constructor(
     public status: number,
     message: string,
+    /** Problem `code` from the API (e.g. admin_2fa_required), when present. */
+    public code?: string,
   ) {
     super(message);
   }
@@ -25,8 +27,8 @@ export async function api<T = unknown>(
     /* not JSON */
   }
   if (!res.ok) {
-    const msg = (json as { message?: string } | undefined)?.message ?? res.statusText;
-    throw new ApiError(res.status, msg);
+    const p = json as { message?: string; code?: string } | undefined;
+    throw new ApiError(res.status, p?.message ?? res.statusText, p?.code);
   }
   return json as T;
 }

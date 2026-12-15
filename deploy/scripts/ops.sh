@@ -411,6 +411,21 @@ verify-first)
   echo "verified the only account: $mask"
   ;;
 
+admin-first)
+  # Bootstrap only: makes the OLDEST verified account a platform admin, and only while no platform admin exists.
+  # With an admin already present it refuses. The admin must still enrol TOTP 2FA before the panel opens.
+  need_env
+  pg() { docker exec -e PGPASSWORD="$(val DB_OWNER_PASSWORD)" ddotmail-postgres psql -U ddotmail_owner -d ddotmail -tA -v ON_ERROR_STOP=1 "$@"; }
+  n="$(pg -c 'select count(*) from users where is_platform_admin')"
+  [ "$n" = 0 ] || { echo "refused: a platform admin already exists (grant more from the admin panel)" >&2; exit 1; }
+  id="$(pg -c 'select id from users where email_verified and disabled_at is null order by created_at, id limit 1')"
+  [ -n "$id" ] || { echo "refused: no verified account yet" >&2; exit 1; }
+  pg -c "update users set is_platform_admin = true, updated_at = now() where id = '$id' and not exists (select 1 from users where is_platform_admin)" >/dev/null
+  pg -c "insert into audit_logs (id, actor_type, action, target_type, target_id, metadata) values (gen_random_uuid(), 'system', 'admin.user.platform_admin_granted', 'user', '$id', '{\"via\":\"ops admin-first\"}')" >/dev/null
+  mask="$(pg -c "select left(split_part(email,'@',1),1) || '***@' || left(split_part(email,'@',2),1) || '***' from users where id = '$id'")"
+  echo "platform admin granted to the oldest verified account: $mask (enrol 2FA, then open /admin)"
+  ;;
+
 diag)
   # Read-only: why would a DdotsMail name end up on another site? Prints only routing-related directives of other sites
   # (names, listen, default_server, return, map, ssl_certificate paths), never whole files.

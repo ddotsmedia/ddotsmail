@@ -14,6 +14,9 @@ writeFileSync(statePath, JSON.stringify({ ownerUrl: db.ownerUrl }));
 const env = {
   ...process.env,
   DATABASE_URL: db.appUrl,
+  // Same throwaway database, BYPASSRLS role (admin panel).
+  DATABASE_ADMIN_URL: db.appUrl.replace('ddotmail_app:', 'ddotmail_admin:'),
+  PLATFORM_ADMIN_EMAILS: 'e2e-admin@example.com',
   API_PORT: '4500',
   API_PUBLIC_URL: 'http://localhost:4501',
   DASHBOARD_PUBLIC_URL: 'http://localhost:4501',
