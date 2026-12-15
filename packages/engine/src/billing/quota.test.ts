@@ -217,3 +217,44 @@ describe('billing events', () => {
   });
 });
 void seedMessage;
+
+describe('concurrency', () => {
+  it('parallel submissions cannot overshoot the daily cap', async () => {
+    await setAge(30);
+    await clear();
+    const room = 100;
+    let accepted = 0;
+    await Promise.all(
+      Array.from({ length: 150 }, async () => {
+        await f.t.admin.transaction(async (tx) => {
+          try {
+            await assertCanSend(tx, f.orgId, 1, NOW);
+          } catch {
+            return;
+          }
+          const messageId = uuidv7();
+          await tx.insert(schema.emailMessages).values({
+            id: messageId,
+            organizationId: f.orgId,
+            projectId: f.projectId,
+            environmentId: f.environmentId,
+            fromAddress: 'a@acme.dev',
+            subject: 's',
+            html: 'x',
+          });
+          await tx.insert(schema.emailRecipients).values({
+            id: uuidv7(),
+            organizationId: f.orgId,
+            messageId,
+            type: 'to',
+            address: 'c@example.com',
+            state: 'queued',
+            createdAt: NOW,
+          });
+          accepted++;
+        });
+      }),
+    );
+    expect(accepted).toBe(room);
+  });
+});

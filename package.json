@@ -23,5 +23,10 @@
     "typescript-eslint": "^8.76.0",
     "vite": "8.4.3",
     "vitest": "^5.1.2"
+  },
+  "pnpm": {
+    "overrides": {
+      "@esbuild-kit/core-utils>esbuild": "^0.25.0"
+    }
   }
 }

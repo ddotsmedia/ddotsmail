@@ -129,6 +129,8 @@ export async function assertCanSend(
   adding: number,
   now: Date,
 ): Promise<void> {
+  // Serialize concurrent submissions of one organization so count-then-insert cannot overshoot the cap.
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${orgId}::text, 12))`);
   const [org] = await tx
     .select({
       status: schema.organizations.status,
