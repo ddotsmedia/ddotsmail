@@ -10,7 +10,7 @@ on:
         type: choice
         required: false
         default: status
-        options: [status, netcheck, sites]
+        options: [status, netcheck, sites, diag]
 
 permissions:
   contents: read
