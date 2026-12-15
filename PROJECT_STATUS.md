@@ -82,3 +82,4 @@ Versions: latest stable; TS 7 / NestJS 12 fall back to TS 6 / NestJS 11 only if 
 - vps netcheck report (container networking and firewall rules mentioning our subnet) after migrate ETIMEDOUT between containers on ddotmail_net.
 - Network: ddotmail_net subnet is now DDOTMAIL_SUBNET (default 172.29.0.0/16); install picks a free range when another bridge already routes 172.29 (found on the VPS: two bridges with 172.29.0.0/16, container traffic timed out).
 - Env: blank values count as unset (compose passes KEY=); worker stays stopped until a sending provider is configured; ssh action retries connection failures. Needs image v0.1.1.
+- ops.sh: nginx_dir no longer fails intermittently (pipefail + grep -q SIGPIPE); wait 2s after reload before probing. VPS state 2026-12-15: v0.1.1 deployed healthy, certs issued, port-80 blocks live, HTTPS blocks pending.

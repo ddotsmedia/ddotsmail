@@ -19,8 +19,11 @@ domain() { local d; d="$(val BASE_DOMAIN)"; echo "${d:-$domain_default}"; }
 acme_root=/var/www/ddotmail-acme
 
 nginx_dir() {
-  if nginx -T 2>/dev/null | grep -qE 'include\s+/etc/nginx/conf\.d/\*\.conf'; then echo /etc/nginx/conf.d
-  elif nginx -T 2>/dev/null | grep -qE 'include\s+/etc/nginx/sites-enabled/'; then echo /etc/nginx/sites-enabled
+  # Capture first: with pipefail, `grep -q` closing the pipe early would make `nginx -T` fail with SIGPIPE.
+  local conf
+  conf="$(nginx -T 2>/dev/null || true)"
+  if grep -qE 'include\s+/etc/nginx/conf\.d/\*\.conf' <<<"$conf"; then echo /etc/nginx/conf.d
+  elif grep -qE 'include\s+/etc/nginx/sites-enabled/' <<<"$conf"; then echo /etc/nginx/sites-enabled
   else echo "cannot find the host's nginx include directory" >&2; exit 1; fi
 }
 
@@ -47,7 +50,7 @@ put_new() {
   install -m 644 "$2" "$1"; echo "wrote $1"
 }
 reload_or_revert() {
-  if nginx -t 2>&1; then nginx -s reload && echo "nginx reloaded"; else
+  if nginx -t 2>&1; then nginx -s reload && sleep 2 && echo "nginx reloaded"; else
     echo "nginx -t failed: removing the new files" >&2; rm -f "$@"; nginx -t 2>&1 || true; exit 1; fi
 }
 
@@ -263,7 +266,7 @@ nginx-ssl)
   # The port-80 helper file is replaced by the full blocks, which carry the same ACME location. Restore it if the test fails.
   if [ -f "$d/ddotmail-http.conf" ]; then
     mv "$d/ddotmail-http.conf" "$tmp/http.bak"
-    if nginx -t 2>&1; then nginx -s reload && echo "nginx reloaded"; else
+    if nginx -t 2>&1; then nginx -s reload && sleep 2 && echo "nginx reloaded"; else
       echo "nginx -t failed: reverting" >&2
       rm -f "${new[@]}"; mv "$tmp/http.bak" "$d/ddotmail-http.conf"; nginx -t 2>&1 || true; exit 1
     fi
