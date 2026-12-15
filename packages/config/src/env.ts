@@ -1,0 +1,43 @@
+import { z } from 'zod';
+import { PORTS } from './ports.js';
+
+const port = (def: number) => z.coerce.number().int().min(1).max(65535).default(def);
+
+export const envSchema = z.object({
+  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  BASE_DOMAIN: z
+    .string()
+    .min(1)
+    .regex(/^[a-z0-9.-]+$/i, 'BASE_DOMAIN must be a hostname')
+    .default('localhost'),
+  API_PORT: port(PORTS.api),
+  DASHBOARD_PORT: port(PORTS.dashboard),
+  GATEWAY_PORT: port(PORTS.gateway),
+  WORKER_PORT: port(PORTS.worker),
+  DATABASE_URL: z
+    .string()
+    .url()
+    .default(`postgres://ddotmail:ddotmail@127.0.0.1:${PORTS.postgres}/ddotmail`),
+  REDIS_URL: z.string().url().default(`redis://127.0.0.1:${PORTS.redis}`),
+  SMTP_DEV_HOST: z.string().default('127.0.0.1'),
+  SMTP_DEV_PORT: port(PORTS.mailpitSmtp),
+  TRACKING_ENABLED: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((v) => v === 'true'),
+});
+
+export type Env = z.infer<typeof envSchema>;
+
+export function parseEnv(source: Record<string, string | undefined> = process.env): Env {
+  const result = envSchema.safeParse(source);
+  if (!result.success) {
+    const issues = result.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ');
+    throw new Error(`Invalid environment: ${issues}`);
+  }
+  const env = result.data;
+  if (env.NODE_ENV === 'production' && env.BASE_DOMAIN === 'localhost') {
+    throw new Error('Invalid environment: BASE_DOMAIN must be set in production');
+  }
+  return env;
+}

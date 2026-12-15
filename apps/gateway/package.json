@@ -1,0 +1,17 @@
+{
+  "name": "@ddotmail/gateway",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "start": "node dist/main.js",
+    "lint": "eslint src",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@ddotmail/config": "workspace:*",
+    "fastify": "^5.12.9"
+  }
+}

@@ -12,8 +12,15 @@ export function parseTask(text, file) {
   const id = get('ID');
   const model = (get('Model') || '').toLowerCase();
   if (!id) throw new Error(`${file}: missing ID`);
-  if (!ALLOWED_MODELS.has(model)) throw new Error(`${file}: model "${model}" rejected (only haiku|sonnet)`);
-  return { id, milestone: Number(get('Milestone')), model, title: get('Task'), verify: get('Verify') };
+  if (!ALLOWED_MODELS.has(model))
+    throw new Error(`${file}: model "${model}" rejected (only haiku|sonnet)`);
+  return {
+    id,
+    milestone: Number(get('Milestone')),
+    model,
+    title: get('Task'),
+    verify: get('Verify'),
+  };
 }
 
 export function loadTasks(dir = join(root, 'tasks')) {
@@ -22,7 +29,8 @@ export function loadTasks(dir = join(root, 'tasks')) {
     .filter((f) => /^T\d+\.\d+\.md$/.test(f))
     .map((f) => parseTask(readFileSync(join(dir, f), 'utf8'), f))
     .sort((a, b) => {
-      const [a1, a2] = key(a), [b1, b2] = key(b);
+      const [a1, a2] = key(a),
+        [b1, b2] = key(b);
       return a1 - b1 || a2 - b2;
     });
 }
