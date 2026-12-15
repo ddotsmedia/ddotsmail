@@ -12,4 +12,6 @@ export type AdminOpts = {
   queueCounts?: () => Promise<Record<string, number>>;
   providers: { name: string; configured: boolean }[];
   dnsResolver?: DnsResolver;
+  /** Social login buttons to show (ids and labels only, never credentials). */
+  socialProviders?: { id: string; label: string }[];
 };

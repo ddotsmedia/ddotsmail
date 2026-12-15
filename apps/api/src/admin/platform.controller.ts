@@ -421,7 +421,12 @@ export class PublicPlatformController {
   @Get('status')
   @Public()
   status() {
-    return { data: { emailDelivery: this.opts.providers.some((p) => p.configured) } };
+    return {
+      data: {
+        emailDelivery: this.opts.providers.some((p) => p.configured),
+        socialProviders: this.opts.socialProviders ?? [],
+      },
+    };
   }
 
   @Get('announcement')

@@ -6,15 +6,36 @@ type Mode = 'sign-in' | 'sign-up' | 'verify' | 'totp';
 
 const callbackURL = () => `${window.location.origin}/sign-in?verified=1`;
 
+/** Plain-language text for the error codes the API puts in the redirect after a social sign-in. */
+export function oauthErrorMessage(code: string | undefined): string | null {
+  if (!code) return null;
+  const c = code.toLowerCase();
+  if (c.includes('account_not_linked'))
+    return 'An account with this email already exists. Sign in with your password (verify your email first if you have not), then link the provider from Account security.';
+  if (c.includes('signup_closed') || c.includes('sign-up')) return 'Sign-up is currently closed.';
+  if (c.includes('disabled')) return 'This account is disabled.';
+  if (c.includes('email_not_found') || c.includes('unable_to_get_user_info'))
+    return 'The provider did not share a verified email address, so we could not sign you in.';
+  if (c.includes('state') || c.includes('please_restart'))
+    return 'The sign-in took too long or was interrupted. Please try again.';
+  return 'Sign-in with that provider failed. Please try again or use your email and password.';
+}
+
 export function SignInForm({
   initialMode,
   verified = false,
+  mfa = false,
+  oauthError,
 }: {
   initialMode: 'sign-in' | 'sign-up';
   verified?: boolean;
+  /** Returned from a social sign-in that still needs the authenticator code. */
+  mfa?: boolean;
+  oauthError?: string;
 }) {
-  const [mode, setMode] = useState<Mode>(initialMode);
+  const [mode, setMode] = useState<Mode>(mfa ? 'totp' : initialMode);
   const [emailDelivery, setEmailDelivery] = useState(true);
+  const [social, setSocial] = useState<{ id: string; label: string }[]>([]);
   const [resent, setResent] = useState<string | null>(null);
 
   // Already signed in: go straight to the app instead of showing the form again.
@@ -24,8 +45,13 @@ export function SignInForm({
         if (s && s.session) window.location.href = '/orgs';
       })
       .catch(() => undefined);
-    api<{ data: { emailDelivery: boolean } }>('/v1/platform/status')
-      .then((r) => setEmailDelivery(r.data.emailDelivery))
+    api<{ data: { emailDelivery: boolean; socialProviders?: { id: string; label: string }[] } }>(
+      '/v1/platform/status',
+    )
+      .then((r) => {
+        setEmailDelivery(r.data.emailDelivery);
+        setSocial(r.data.socialProviders ?? []);
+      })
       .catch(() => undefined);
   }, []);
 
@@ -45,7 +71,24 @@ export function SignInForm({
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
   const [code, setCode] = useState('');
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(oauthErrorMessage(oauthError));
+
+  async function socialSignIn(provider: string) {
+    setError(null);
+    try {
+      const r = await api<{ url?: string }>('/auth/sign-in/social', {
+        method: 'POST',
+        body: {
+          provider,
+          callbackURL: `${window.location.origin}/sign-in?mfa=1`,
+          errorCallbackURL: `${window.location.origin}/sign-in`,
+        },
+      });
+      if (r?.url) window.location.href = r.url;
+    } catch (err) {
+      setError((err as Error).message || 'Could not start sign-in');
+    }
+  }
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -183,6 +226,21 @@ export function SignInForm({
           </p>
         )}
       </form>
+      {mode !== 'totp' && social.length > 0 && (
+        <div aria-label="Social sign-in">
+          <p className="muted">or continue with</p>
+          {social.map((p) => (
+            <button
+              key={p.id}
+              type="button"
+              className="secondary"
+              onClick={() => void socialSignIn(p.id)}
+            >
+              {p.label}
+            </button>
+          ))}{' '}
+        </div>
+      )}
     </section>
   );
 }

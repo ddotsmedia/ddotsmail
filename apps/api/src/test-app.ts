@@ -47,6 +47,8 @@ export type TestAppOptions = {
   adminRequire2fa?: boolean;
   /** Pass null to boot without the admin database (admin routes answer 503). */
   adminDb?: null;
+  /** Social login providers (mock provider endpoints in tests). */
+  oauth?: import('./auth/oauth-providers.js').ConfiguredOAuth[];
 };
 
 export async function createTestApp(opts: TestAppOptions = {}): Promise<TestApp> {
@@ -80,6 +82,7 @@ export async function createTestApp(opts: TestAppOptions = {}): Promise<TestApp>
           platformAdminEmails: opts.platformAdminEmails,
           adminRequire2fa: opts.adminRequire2fa,
           providers: [{ name: 'resend', configured: false }],
+          oauth: opts.oauth,
         },
         opts.extraControllers,
       ),

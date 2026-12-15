@@ -79,6 +79,15 @@ export const envSchema = z.object({
   PLATFORM_ADMIN_EMAILS: z.string().optional(),
   /** Platform admins must have TOTP 2FA (default true). Only set false on a local dev machine. */
   ADMIN_REQUIRE_2FA: z.enum(['true', 'false']).default('true'),
+  /** Social login. A provider's button appears only when both its client id and secret are set. */
+  GOOGLE_CLIENT_ID: z.string().min(1).optional(),
+  GOOGLE_CLIENT_SECRET: z.string().min(1).optional(),
+  GITHUB_CLIENT_ID: z.string().min(1).optional(),
+  GITHUB_CLIENT_SECRET: z.string().min(1).optional(),
+  MICROSOFT_CLIENT_ID: z.string().min(1).optional(),
+  MICROSOFT_CLIENT_SECRET: z.string().min(1).optional(),
+  /** Entra tenant for Microsoft sign-in: common (any account), organizations, consumers or a tenant id. */
+  MICROSOFT_TENANT_ID: z.string().min(1).default('common'),
   /** Bearer token for GET /metrics on the API; the endpoint is disabled (404) when unset. */
   METRICS_TOKEN: z.string().min(16).optional(),
   REDIS_URL: z.string().url().default(`redis://127.0.0.1:${PORTS.redis}`),
