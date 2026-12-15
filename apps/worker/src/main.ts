@@ -1,4 +1,4 @@
-import { DEV_HOST, parseEnv } from '@ddotmail/config';
+import { DEV_AUTH_SECRET, DEV_HOST, parseEnv } from '@ddotmail/config';
 import { createHealthServer } from './server.js';
 import { startWorker } from './runtime.js';
 
@@ -9,6 +9,7 @@ const running = await startWorker({
   redisUrl: env.REDIS_URL,
   production,
   resendApiKey: env.RESEND_API_KEY,
+  authSecret: env.AUTH_SECRET ?? DEV_AUTH_SECRET,
 });
 const server = createHealthServer(() => running.ready());
 server.listen(env.WORKER_PORT, production ? '0.0.0.0' : DEV_HOST);

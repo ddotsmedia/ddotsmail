@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { eq, inArray, schema, uuidv7 } from '@ddotmail/db';
 import { createTestDb, type TestDb } from '@ddotmail/db/testing';
 import type { ProviderAdapter } from '@ddotmail/providers';
+import { sealSecret } from '@ddotmail/engine';
 import { chooseProvider, devSimulator, startWorker, type RunningWorker } from './runtime.js';
 
 const REDIS_URL = process.env.TEST_REDIS_URL ?? 'redis://127.0.0.1:4511';
@@ -16,6 +17,7 @@ const provider: ProviderAdapter = {
   },
 };
 
+const posted: { url: string; body: string }[] = [];
 beforeAll(async () => {
   t = await createTestDb();
   const adminUrl = new URL(t.ownerUrl);
@@ -26,6 +28,8 @@ beforeAll(async () => {
     redisUrl: REDIS_URL,
     production: false,
     provider,
+    authSecret: 'worker-test-secret',
+    webhookPoster: async (url, init) => (posted.push({ url, body: init.body }), { status: 200 }),
     intervals: { relayMs: 100, dueMs: 200, sweepMs: 500 },
   });
 });
@@ -90,6 +94,45 @@ describe('worker runtime', () => {
       .where(inArray(schema.emailMessages.id, [messageId]));
     expect(msg!.status).toBe('completed');
   }, 30_000);
+
+  it('delivers a queued customer webhook through the polling loop', async () => {
+    const [org] = await t.admin.select().from(schema.organizations).limit(1);
+    const [env] = await t.admin.select().from(schema.environments).limit(1);
+    const [ep] = await t.admin
+      .insert(schema.webhookEndpoints)
+      .values({
+        organizationId: org!.id,
+        projectId: env!.projectId,
+        environmentId: env!.id,
+        url: 'https://hooks.example.com/w',
+        events: ['*'],
+        secretEnc: sealSecret('whsec_x', 'worker-test-secret'),
+      })
+      .returning();
+    const [del] = await t.admin
+      .insert(schema.webhookDeliveries)
+      .values({
+        organizationId: org!.id,
+        endpointId: ep!.id,
+        eventId: uuidv7(),
+        eventType: 'email.sent',
+        payload: { hello: 'world' },
+      })
+      .returning();
+    const deadline = Date.now() + 10_000;
+    let state = 'pending';
+    while (Date.now() < deadline && state === 'pending') {
+      await new Promise((r) => setTimeout(r, 100));
+      state = (
+        await t.admin
+          .select()
+          .from(schema.webhookDeliveries)
+          .where(eq(schema.webhookDeliveries.id, del!.id))
+      )[0]!.state;
+    }
+    expect(state).toBe('delivered');
+    expect(posted).toEqual([{ url: 'https://hooks.example.com/w', body: '{"hello":"world"}' }]);
+  }, 20_000);
 
   it('reports readiness of its dependencies', async () => {
     expect(await w.ready()).toEqual({ db: true, redis: true });

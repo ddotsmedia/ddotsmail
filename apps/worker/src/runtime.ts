@@ -4,7 +4,9 @@ import {
   CircuitBreaker,
   createRedis,
   createSendQueue,
+  createSafePoster,
   createSendWorker,
+  deliverDueWebhooks,
   dispatchDue,
   enqueueSend,
   processMessage,
@@ -18,9 +20,13 @@ export type WorkerConfig = {
   redisUrl: string;
   production: boolean;
   resendApiKey?: string;
+  /** Used to open sealed webhook signing secrets; must equal the API's AUTH_SECRET. */
+  authSecret: string;
   /** Test hook: use this adapter instead of building one from config. */
   provider?: ProviderAdapter;
-  intervals?: { relayMs?: number; dueMs?: number; sweepMs?: number };
+  intervals?: { relayMs?: number; dueMs?: number; sweepMs?: number; webhookMs?: number };
+  /** Test hook: replaces the SSRF-safe HTTP poster. */
+  webhookPoster?: import('@ddotmail/engine').Poster;
   sweepOlderThanMs?: number;
 };
 
@@ -73,7 +79,11 @@ export async function startWorker(c: WorkerConfig): Promise<RunningWorker> {
         .finally(() => (running = false));
     }, ms);
   };
+  const post = c.webhookPoster ?? createSafePoster({ allowHttp: !c.production });
   const timers = [
+    every(c.intervals?.webhookMs ?? 2000, () =>
+      deliverDueWebhooks({ db, post, authSecret: c.authSecret }),
+    ),
     every(c.intervals?.relayMs ?? 1000, () =>
       relayOutbox(db, async (e) => enqueueSend(queue, e.aggregateId)),
     ),
