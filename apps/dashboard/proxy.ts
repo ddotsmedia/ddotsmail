@@ -18,6 +18,8 @@ export const config = {
     '/features',
     '/pricing',
     '/tools/:path*',
+    '/guides/:path*',
+    '/guides',
     '/changelog',
     '/status',
     '/about',

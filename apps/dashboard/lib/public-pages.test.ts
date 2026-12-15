@@ -95,3 +95,19 @@ describe('text files', () => {
     expect(t).toContain('https://x.dev/docs/quickstart.html');
   });
 });
+
+describe('guides', () => {
+  it('has unique slugs and content for each guide', async () => {
+    const { GUIDES } = await import('./guides');
+    expect(new Set(GUIDES.map((g) => g.slug)).size).toBe(GUIDES.length);
+    for (const g of GUIDES) {
+      const blocks = g.blocks('https://api.example.com', 'smtp.example.com');
+      expect(blocks.length, g.slug).toBeGreaterThan(0);
+    }
+  });
+  it('shows the configured hosts in the SMTP guide', async () => {
+    const { guideBySlug } = await import('./guides');
+    const text = JSON.stringify(guideBySlug('smtp')!.blocks('https://api.x.dev', 'smtp.x.dev'));
+    expect(text).toContain('smtp.x.dev');
+  });
+});
