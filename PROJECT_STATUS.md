@@ -72,3 +72,4 @@ Versions: latest stable; TS 7 / NestJS 12 fall back to TS 6 / NestJS 11 only if 
 - M11 COMPLETE. docs/security/m11-review.md (L44-L49).
 - M11 follow-up (owner request: no large images on the VPS): one shared server image for api/worker/gateway, pruned deps (716 MB to 56 MB tree), size budgets and CI check (images.yml), pull-not-build compose, disk-check and label-only cleanup scripts, runbook section 'Images and disk'. M12 must keep these budgets and add the image-size check to the final review.
 - T12.1 plans, subscriptions, invoices, quotas, warm-up caps, billing interface (Stripe stub, fake provider): tests pass (engine 152, api 111, db 16).
+- T12.2 abuse controls: 7-day bounce/complaint thresholds (warn 5%/0.1%, suspend 10%/0.3%, min sample 100), auto-suspend with audit, reinstate/resolve, worker loop every 5 min; 9 tests pass.
