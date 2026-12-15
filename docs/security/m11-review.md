@@ -26,3 +26,17 @@ Scope: OpenAPI export, Node/Python/PHP SDKs, apps/docs, deploy/ (compose, nginx,
 | L47 | Docs are static HTML with no search or versioning                                         | Later                                     |
 | L48 | Redis password appears in the container command line (`docker inspect`)                   | Use a mounted secret file when hardening  |
 | L49 | DNS for the product domain does not resolve from the sandbox yet (checked 2026-12-15)     | Re-check after propagation                |
+
+## Image size and disk (owner request, 2026-12-15)
+
+The VPS has about 45 GB free and hosts 30+ other projects, so the deployment was changed to keep images small:
+
+- Five images in total: one shared `ddotmail-server` image (API, worker, gateway and migrations, selected by command), the dashboard, docs on unprivileged nginx, plus alpine Postgres and Redis. The three old per-app Dockerfiles were removed.
+- `pnpm deploy --prod` output is pruned by `deploy/docker/prune.sh`: the optional peers that better-auth drags in (next, playwright, vitest, vite, rolldown, esbuild, sharp), tests, readmes, source maps and type declarations. Measured locally: the API tree went from 716 MB to 175 MB by turning off `auto-install-peers`, then to 56 MB after pruning, and API, worker and gateway all start healthy from that tree.
+- Size budgets per image in `deploy/docker/budgets.json`, enforced by `images.yml`; images are built in CI and pulled, never built on the VPS; pushing to GHCR is manual.
+- `disk-check.sh` (read-only) and `cleanup-images.sh` (dry run by default, DdotMail label only, keeps current and previous tags). No global prune anywhere, and a test enforces it.
+
+| #   | Item                                                                                                         | Plan                                                    |
+| --- | ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------- |
+| L50 | Real image sizes are unknown until CI builds them (Docker Hub blocked here); the dashboard may exceed 300 MB | Read the first `images` run and tune the budget or base |
+| L51 | `auto-install-peers=false` is now set; a new dependency with a required peer must declare it explicitly      | pnpm reports missing peers on install                   |

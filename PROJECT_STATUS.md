@@ -70,3 +70,4 @@ Versions: latest stable; TS 7 / NestJS 12 fall back to TS 6 / NestJS 11 only if 
 - T11.3 sonnet: done. apps/docs static site (guides plus API reference generated from OpenAPI, with samples), link and coverage tests.
 - T11.4 sonnet: done (files only, nothing executed). deploy/compose.prod.yml, compose.smtp-public.yml, nginx examples, init-roles.sql, backup and preflight scripts, RUNBOOK.md with approval gates; migration CLI in packages/db; invariants tested.
 - M11 COMPLETE. docs/security/m11-review.md (L44-L49).
+- M11 follow-up (owner request: no large images on the VPS): one shared server image for api/worker/gateway, pruned deps (716 MB to 56 MB tree), size budgets and CI check (images.yml), pull-not-build compose, disk-check and label-only cleanup scripts, runbook section 'Images and disk'. M12 must keep these budgets and add the image-size check to the final review.

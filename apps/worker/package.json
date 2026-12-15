@@ -19,5 +19,8 @@
     "@ddotmail/shared": "workspace:*",
     "bullmq": "^6.7.14",
     "ioredis": "^6.2.0"
-  }
+  },
+  "files": [
+    "dist"
+  ]
 }

@@ -37,11 +37,19 @@ Check the output against this list before going on: ports 4500-4519 free (TCP an
 1. Choose the domain (`BASE_DOMAIN`) once it has been bought and delegated.
 2. On the server, in a new directory (for example `/opt/ddotmail`), clone the repository at a tagged commit.
 3. `cp deploy/.env.example deploy/.env`, `chmod 600 deploy/.env`, and fill every value with fresh secrets (`openssl rand -base64 36`). Never reuse a secret from another project. Keep a copy in the owner's password manager: losing `AUTH_SECRET` makes stored webhook secrets unreadable.
-4. Build the images: `docker compose -p ddotmail --env-file deploy/.env -f deploy/compose.prod.yml build` (the four Dockerfiles and the docs one are unverified; see section 12).
+4. Set `TAG` in `deploy/.env` to the release tag. **Images are never built on the VPS** (see "Images and disk" below); they are pulled from the registry in step 4.
 
 Rollback: `rm -rf /opt/ddotmail`. No other change was made.
 
 ## 4. Network, volumes, data services
+
+Check the disk first: `bash deploy/scripts/disk-check.sh` (read-only). Then pull only what this release needs, one image at a time, watching the disk:
+
+```bash
+docker compose -p ddotmail --env-file deploy/.env -f deploy/compose.prod.yml pull postgres redis api dashboard docs
+```
+
+(`worker`, `gateway` and `migrate` reuse the `api` image, so nothing extra is downloaded for them.) If the registry is not reachable from the VPS, load an image built elsewhere: `docker save ghcr.io/<owner>/ddotmail-server:<tag> | gzip | ssh <vps> 'gunzip | docker load'`.
 
 ```bash
 docker compose -p ddotmail --env-file deploy/.env -f deploy/compose.prod.yml up -d postgres redis
@@ -123,10 +131,22 @@ Check row counts and the migration table, then switch by changing the database n
 3. Cutover window: stop `api`, `gateway` and `worker` on the old host (the queue holds nothing that cannot be replayed), take a final backup, restore it on the new host, start the services, lower DNS TTLs a day earlier, then move the DNS records. Keep the old host stopped but intact for a week.
 4. Set up off-host backups on the new host before accepting real customers.
 
+## Images and disk (read before every release)
+
+The VPS has about 45 GB free and serves 30+ other projects, so DdotMail keeps its footprint small and never cleans globally.
+
+- **Three images, one shared dependency tree.** `ddotmail-server` runs the API, worker, gateway and migrations (only the command differs, so the host stores one copy), `ddotmail-dashboard` is the Next.js standalone build, and `ddotmail-docs` is static files on unprivileged nginx. All use `node:26-alpine` or alpine nginx, multi-stage builds, production-only dependencies pruned of test and build tooling, no sources, no source maps, no type declarations, and a `project=ddotmail` label.
+- **Size budgets** live in `deploy/docker/budgets.json` (300 MB server and dashboard, 80 MB docs, uncompressed). CI (`images.yml`) builds each image, fails over budget and prints the sizes in the job summary. A local measurement of the pruned server dependency tree was about 56 MB before the base image.
+- **Built in CI, pulled here.** Nothing is built on the VPS. Pushing to GHCR is a manual workflow run with `push=true` after approval. `deploy/compose.build.yml` is only for building on another machine.
+- **Logs** rotate in Docker (10 MB x 3 per container).
+- **Disk check:** `bash deploy/scripts/disk-check.sh` before and after each release (alert at 85%). Read-only.
+- **Cleanup:** `bash deploy/scripts/cleanup-images.sh` shows what would be removed; `--apply` removes only DdotMail-labelled images that no container uses, keeping the newest two tags (current and previous, so rollback needs no pull). **Never run `docker system prune`, `docker image prune -a` without the label filter, or `docker volume prune` on this host.**
+- Postgres and Redis use the small alpine images; check their size with `docker image ls` after the first pull and note it in `PROJECT_STATUS.md`.
+
 ## Smoke checks after any deploy
 
 `/readyz` returns ready; send a test email from a sandbox key and see its timeline; `curl -H "Authorization: Bearer $METRICS_TOKEN" http://127.0.0.1:4501/metrics` shows `ddotmail_` series; Grafana or alert rules from `deploy/observability` load without errors.
 
 ## Not verified yet (manual items)
 
-These could not be exercised without Docker Hub access and a real host: image builds of the five Dockerfiles, compose health of every service, the migration container path (the same code path was verified against a throwaway database from a `pnpm deploy` bundle), nginx configuration, certificate renewal hooks, SMTP over the public ports with real mail clients, and live provider checks.
+These could not be exercised without Docker Hub access and a real host: image builds of the three Dockerfiles and their real sizes (the pruned server tree was started from a `pnpm deploy` bundle and the API, worker and gateway all answered health checks against a throwaway database), compose health of every service, the migration container path (the same code path was verified against a throwaway database from a `pnpm deploy` bundle), nginx configuration, certificate renewal hooks, SMTP over the public ports with real mail clients, and live provider checks.

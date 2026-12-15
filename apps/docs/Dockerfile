@@ -7,8 +7,9 @@ FROM ${NODE_IMAGE} AS build
 RUN corepack enable
 WORKDIR /repo
 COPY . .
-RUN pnpm install --frozen-lockfile && pnpm --filter @ddotmail/docs build
+RUN pnpm install --frozen-lockfile --filter @ddotmail/docs... && pnpm --filter @ddotmail/docs build
 
 FROM ${NGINX_IMAGE} AS runtime
+LABEL project=ddotmail service=docs
 COPY --from=build /repo/apps/docs/dist /usr/share/nginx/html
 EXPOSE 8080

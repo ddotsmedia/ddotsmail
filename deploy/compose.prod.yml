@@ -1,6 +1,7 @@
 # DdotMail production stack. WRITTEN, NOT EXECUTED. Read deploy/RUNBOOK.md first.
 # Always run with: docker compose -p ddotmail --env-file deploy/.env -f deploy/compose.prod.yml <command>
 # Never run `down -v` without approval. Host ports bind 127.0.0.1 only, inside 4500-4519.
+# Images are built in CI and pulled here (or loaded with `docker load`); this file never builds on the VPS.
 # Public SMTP ports (465/587) are NOT here on purpose: see compose.smtp-public.yml and the runbook.
 name: ddotmail
 
@@ -67,8 +68,8 @@ services:
   migrate:
     <<: *service
     container_name: ddotmail-migrate
-    image: ddotmail/api:${TAG:-local}
-    build: { context: .., dockerfile: apps/api/Dockerfile }
+    image: ${REGISTRY:-ghcr.io/ddotsmedia}/ddotmail-server:${TAG:?set TAG to a release tag}
+    pull_policy: missing
     profiles: ['migrate']
     restart: 'no'
     command: ['node', 'node_modules/@ddotmail/db/dist/migrate-cli.js']
@@ -82,8 +83,8 @@ services:
   api:
     <<: *service
     container_name: ddotmail-api
-    image: ddotmail/api:${TAG:-local}
-    build: { context: .., dockerfile: apps/api/Dockerfile }
+    image: ${REGISTRY:-ghcr.io/ddotsmedia}/ddotmail-server:${TAG:?set TAG to a release tag}
+    pull_policy: missing
     env_file: [.env]
     environment:
       NODE_ENV: production
@@ -111,8 +112,9 @@ services:
   worker:
     <<: *service
     container_name: ddotmail-worker
-    image: ddotmail/worker:${TAG:-local}
-    build: { context: .., dockerfile: apps/worker/Dockerfile }
+    image: ${REGISTRY:-ghcr.io/ddotsmedia}/ddotmail-server:${TAG:?set TAG to a release tag}
+    pull_policy: missing
+    command: ['node', 'node_modules/@ddotmail/worker/dist/main.js']
     env_file: [.env]
     environment:
       NODE_ENV: production
@@ -130,8 +132,9 @@ services:
   gateway:
     <<: *service
     container_name: ddotmail-gateway
-    image: ddotmail/gateway:${TAG:-local}
-    build: { context: .., dockerfile: apps/gateway/Dockerfile }
+    image: ${REGISTRY:-ghcr.io/ddotsmedia}/ddotmail-server:${TAG:?set TAG to a release tag}
+    pull_policy: missing
+    command: ['node', 'node_modules/@ddotmail/gateway/dist/main.js']
     env_file: [.env]
     environment:
       NODE_ENV: production
@@ -149,11 +152,8 @@ services:
   dashboard:
     <<: *service
     container_name: ddotmail-dashboard
-    image: ddotmail/dashboard:${TAG:-local}
-    build:
-      context: ..
-      dockerfile: apps/dashboard/Dockerfile
-      args: { API_INTERNAL_URL: 'http://ddotmail-api:4500' }
+    image: ${REGISTRY:-ghcr.io/ddotsmedia}/ddotmail-dashboard:${TAG:?set TAG to a release tag}
+    pull_policy: missing
     environment:
       NODE_ENV: production
     ports: ['127.0.0.1:4500:4501']
@@ -165,8 +165,8 @@ services:
   docs:
     <<: *service
     container_name: ddotmail-docs
-    image: ddotmail/docs:${TAG:-local}
-    build: { context: .., dockerfile: apps/docs/Dockerfile }
+    image: ${REGISTRY:-ghcr.io/ddotsmedia}/ddotmail-docs:${TAG:?set TAG to a release tag}
+    pull_policy: missing
     ports: ['127.0.0.1:4502:8080']
     mem_limit: 64m
     cpus: 0.25

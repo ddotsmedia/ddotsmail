@@ -6,6 +6,8 @@ const dir = new URL('../../../deploy/', import.meta.url);
 const read = (f: string) => readFileSync(new URL(f, dir), 'utf8');
 type Svc = {
   image?: string;
+  build?: unknown;
+  command?: string[];
   container_name?: string;
   ports?: string[];
   mem_limit?: string;
@@ -51,7 +53,7 @@ describe('production compose file (coexistence with the shared host)', () => {
   });
   it('never uses a floating image tag for third-party images', () => {
     for (const [name, s] of services)
-      if (s.image && !s.image.startsWith('ddotmail/'))
+      if (s.image && !s.image.includes('ddotmail-'))
         expect(s.image, name).not.toMatch(/:latest$|^[^:]+$/);
   });
   it('keeps the migration job out of a plain `up`', () => {
@@ -97,5 +99,64 @@ describe('deployment files', () => {
     const b = read('scripts/backup.sh');
     expect(b).toContain('ddotmail-postgres');
     expect(b).not.toMatch(/rm -rf|DROP|dropdb/i);
+  });
+
+  it('pulls images instead of building on the VPS, and shares one server image', () => {
+    for (const [name, s] of services) expect(s.build, name).toBeUndefined();
+    const server = new Set(
+      ['api', 'worker', 'gateway', 'migrate'].map((n) => compose.services[n]!.image),
+    );
+    expect(server.size).toBe(1);
+    expect([...server][0]).toContain('ddotmail-server:');
+    expect(compose.services.worker!.command![1]).toContain('@ddotmail/worker');
+    expect(compose.services.gateway!.command![1]).toContain('@ddotmail/gateway');
+  });
+});
+
+describe('image size discipline', () => {
+  const root = new URL('../../../', import.meta.url);
+  const rootRead = (f: string) => readFileSync(new URL(f, root), 'utf8');
+  it('every runtime stage is small, labelled and unprivileged', () => {
+    for (const f of [
+      'deploy/docker/server.Dockerfile',
+      'apps/dashboard/Dockerfile',
+      'apps/docs/Dockerfile',
+    ]) {
+      const t = rootRead(f);
+      const runtime = t.slice(t.lastIndexOf('AS runtime'));
+      expect(t, f).toMatch(/--filter @ddotmail\/[a-z]+\.\.\./);
+      expect(runtime, f).toContain('LABEL project=ddotmail');
+      expect(runtime, f).not.toMatch(/COPY \. \./);
+      expect(runtime, f).not.toMatch(/pnpm install|apt-get|apk add/);
+      expect(t, f).toMatch(/alpine/);
+    }
+    expect(rootRead('deploy/docker/server.Dockerfile')).toContain('prune.sh');
+    expect(rootRead('deploy/docker/server.Dockerfile')).toContain('USER node');
+  });
+  it('has a build context filter that drops tests, tooling and secrets', () => {
+    const t = rootRead('.dockerignore');
+    for (const e of ['**/node_modules', '.git', '**/*.test.ts', '**/.env', 'sdks', 'tasks'])
+      expect(t).toContain(e);
+  });
+  it('CI fails over the size budget and only pushes when asked by hand', () => {
+    const wf = parse(rootRead('.github/workflows/images.yml')) as {
+      on: Record<string, unknown>;
+      jobs: { build: { steps: { name?: string; if?: string; run?: string }[] } };
+    };
+    const budgets = JSON.parse(rootRead('deploy/docker/budgets.json')) as Record<string, unknown>;
+    for (const k of ['server', 'dashboard', 'docs']) expect(budgets[k]).toBeLessThanOrEqual(300);
+    const steps = wf.jobs.build.steps;
+    expect(steps.find((s) => s.name === 'Size budget')!.run).toContain('test "$mb" -le "$budget"');
+    expect(steps.find((s) => s.name?.startsWith('Push'))!.if).toContain('workflow_dispatch');
+    expect(Object.keys(wf.on)).not.toContain('push');
+  });
+  it('cleanup never prunes globally', () => {
+    for (const f of ['scripts/cleanup-images.sh', 'scripts/disk-check.sh']) {
+      const t = read(f).replace(/^\s*#.*$/gm, '');
+      expect(t, f).not.toMatch(/system prune|volume prune|image prune -a/);
+    }
+    expect(read('scripts/cleanup-images.sh')).toContain('label=project=ddotmail');
+    expect(read('scripts/cleanup-images.sh')).toContain('--apply');
+    expect(read('RUNBOOK.md')).toContain('Never run `docker system prune`');
   });
 });

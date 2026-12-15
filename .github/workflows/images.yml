@@ -1,0 +1,73 @@
+name: images
+# Builds the production images in CI, fails over the size budget, and (only when asked) pushes them.
+# Nothing is pushed or deployed automatically: run this workflow by hand with push=true after approval.
+on:
+  pull_request:
+    paths:
+      [
+        'deploy/docker/**',
+        'apps/dashboard/**',
+        'apps/docs/**',
+        'apps/api/**',
+        'apps/worker/**',
+        'apps/gateway/**',
+        'packages/**',
+        'pnpm-lock.yaml',
+        '.dockerignore',
+      ]
+  workflow_dispatch:
+    inputs:
+      push:
+        description: 'Push to GHCR (needs the owner approval)'
+        type: boolean
+        default: false
+      tag:
+        description: 'Release tag when pushing'
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: server, file: deploy/docker/server.Dockerfile }
+          - {
+              name: dashboard,
+              file: apps/dashboard/Dockerfile,
+              args: '--build-arg API_INTERNAL_URL=http://ddotmail-api:4500',
+            }
+          - { name: docs, file: apps/docs/Dockerfile }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: docker build -f ${{ matrix.file }} ${{ matrix.args }} -t ddotmail-${{ matrix.name }}:ci .
+      - name: Size budget
+        run: |
+          bytes=$(docker image inspect ddotmail-${{ matrix.name }}:ci --format '{{.Size}}')
+          mb=$((bytes / 1000000))
+          budget=$(jq -r '.${{ matrix.name }}' deploy/docker/budgets.json)
+          echo "### ${{ matrix.name }}: ${mb} MB (budget ${budget} MB)" >> "$GITHUB_STEP_SUMMARY"
+          docker history --no-trunc --format '{{.Size}}\t{{.CreatedBy}}' ddotmail-${{ matrix.name }}:ci | head -12 | cut -c1-120 >> "$GITHUB_STEP_SUMMARY"
+          echo "${{ matrix.name }} image: ${mb} MB, budget ${budget} MB"
+          test "$mb" -le "$budget"
+      - name: No build or test tooling in the server image
+        if: matrix.name == 'server'
+        run: |
+          docker run --rm --entrypoint sh ddotmail-server:ci -c '
+            ls /app/node_modules/.pnpm | grep -E "^(vitest|vite|playwright|next|esbuild|rolldown)@" && exit 1
+            find /app -name "*.map" -o -name "*.test.js" | grep . && exit 1
+            exit 0'
+      - name: Push (manual, approved runs only)
+        if: github.event_name == 'workflow_dispatch' && inputs.push && inputs.tag != ''
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          dest=ghcr.io/${{ github.repository_owner }}/ddotmail-${{ matrix.name }}:${{ inputs.tag }}
+          docker tag ddotmail-${{ matrix.name }}:ci "$dest"
+          docker push "$dest"
