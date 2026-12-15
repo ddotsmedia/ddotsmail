@@ -9,9 +9,11 @@ import {
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { can } from '@ddotmail/shared';
-import { eq, and, withTenant, schema, type Db } from '@ddotmail/db';
+import { eq, and, sql, withTenant, schema, type Db } from '@ddotmail/db';
 import { AUTH, DB } from '../auth/tokens.js';
 import type { Auth } from '../auth/auth.js';
+import { KEY_PEPPER } from '../keys/tokens.js';
+import { parseKey, verifySecret } from '../keys/key-crypto.js';
 import { ACCESS_KEY, type AccessRule, type AuthedRequest } from './access.js';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -26,6 +28,7 @@ export class AccessGuard implements CanActivate {
     @Inject(Reflector) private readonly reflector: Reflector,
     @Inject(AUTH) private readonly auth: Auth,
     @Inject(DB) private readonly db: Db,
+    @Inject(KEY_PEPPER) private readonly pepper: string,
   ) {}
 
   async canActivate(ctx: ExecutionContext): Promise<boolean> {
@@ -37,6 +40,7 @@ export class AccessGuard implements CanActivate {
     if (rule.kind === 'public') return true;
 
     const req = ctx.switchToHttp().getRequest<AuthedRequest>();
+    if (rule.kind === 'apikey') return this.authenticateKey(req, rule.scope);
     const headers = new Headers();
     for (const [k, v] of Object.entries(req.headers)) {
       if (Array.isArray(v)) v.forEach((x) => headers.append(k, x));
@@ -64,6 +68,48 @@ export class AccessGuard implements CanActivate {
     if (!m) throw new NotFoundException();
     if (!can(m.role, rule.permission)) throw new ForbiddenException();
     req.principal = { type: 'user', userId, orgId, role: m.role as never };
+    return true;
+  }
+
+  private async authenticateKey(req: AuthedRequest, scope?: string): Promise<boolean> {
+    const m = /^Bearer (\S+)$/.exec(req.headers.authorization ?? '');
+    const parsed = m ? parseKey(m[1]!) : null;
+    if (!parsed) throw new UnauthorizedException();
+    const res = await this.db.execute<{
+      id: string;
+      organization_id: string;
+      project_id: string;
+      environment_id: string;
+      key_hash: Buffer;
+      scopes: string[];
+      expires_at: Date | string | null;
+      revoked_at: Date | string | null;
+    }>(sql`select * from api_key_lookup(${parsed.prefix})`);
+    const row = res.rows[0];
+    // Same error for unknown prefix, bad secret, revoked and expired keys: no oracle.
+    if (
+      !row ||
+      !verifySecret(this.pepper, parsed.secret, row.key_hash) ||
+      row.revoked_at ||
+      (row.expires_at && new Date(row.expires_at).getTime() <= Date.now())
+    ) {
+      throw new UnauthorizedException();
+    }
+    if (scope && !row.scopes.includes(scope)) throw new ForbiddenException();
+    req.principal = {
+      type: 'api_key',
+      orgId: row.organization_id,
+      projectId: row.project_id,
+      environmentId: row.environment_id,
+      keyId: row.id,
+      scopes: row.scopes,
+    };
+    void withTenant(this.db, { orgId: row.organization_id }, (tx) =>
+      tx
+        .update(schema.apiKeys)
+        .set({ lastUsedAt: new Date() })
+        .where(eq(schema.apiKeys.id, row.id)),
+    ).catch(() => undefined);
     return true;
   }
 }

@@ -2,6 +2,10 @@ import { Module, type DynamicModule } from '@nestjs/common';
 import { HealthModule } from './health.module.js';
 import { APP_GUARD } from '@nestjs/core';
 import { AccessGuard } from './access/access.guard.js';
+import { createHmac } from 'node:crypto';
+import { KeysController } from './keys/keys.controller.js';
+import { WhoamiController } from './keys/whoami.controller.js';
+import { KEY_PEPPER } from './keys/tokens.js';
 import { RouteRegistry } from './access/route-registry.js';
 import { OrgsController } from './orgs/orgs.controller.js';
 import { ProjectsController } from './orgs/projects.controller.js';
@@ -13,8 +17,17 @@ export class AppModule {
     return {
       module: AppModule,
       imports: [HealthModule, AuthModule.register(auth)],
-      controllers: [OrgsController, ProjectsController],
-      providers: [{ provide: APP_GUARD, useClass: AccessGuard }, RouteRegistry],
+      controllers: [OrgsController, ProjectsController, KeysController, WhoamiController],
+      providers: [
+        { provide: APP_GUARD, useClass: AccessGuard },
+        {
+          provide: KEY_PEPPER,
+          useValue: createHmac('sha256', auth.secret)
+            .update('ddotmail/apikey-pepper')
+            .digest('hex'),
+        },
+        RouteRegistry,
+      ],
     };
   }
 }

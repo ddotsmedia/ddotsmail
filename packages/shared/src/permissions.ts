@@ -51,3 +51,12 @@ export function isRole(v: unknown): v is Role {
 export function can(role: string, permission: Permission): boolean {
   return isRole(role) && ROLE_PERMISSIONS[role].includes(permission);
 }
+
+export const API_SCOPES = [
+  'emails:send',
+  'emails:read',
+  'domains:read',
+  'domains:write',
+  'webhooks:write',
+] as const;
+export type ApiScope = (typeof API_SCOPES)[number];

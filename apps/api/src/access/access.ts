@@ -1,5 +1,5 @@
 import { SetMetadata, createParamDecorator, type ExecutionContext } from '@nestjs/common';
-import type { Permission, Role } from '@ddotmail/shared';
+import type { ApiScope, Permission, Role } from '@ddotmail/shared';
 
 export const ACCESS_KEY = 'ddotmail:access';
 
@@ -8,12 +8,17 @@ export type AccessRule =
   /** Any signed-in user, no organization context (e.g. list my organizations). */
   | { kind: 'session' }
   /** Signed-in member of :orgId holding the permission. */
-  | { kind: 'org'; permission: Permission };
+  | { kind: 'org'; permission: Permission }
+  /** Bearer API key bound to one environment, optionally requiring a scope. */
+  | { kind: 'apikey'; scope?: ApiScope };
 
 export const Public = () => SetMetadata(ACCESS_KEY, { kind: 'public' } satisfies AccessRule);
 export const SessionOnly = () => SetMetadata(ACCESS_KEY, { kind: 'session' } satisfies AccessRule);
 export const RequirePermission = (permission: Permission) =>
   SetMetadata(ACCESS_KEY, { kind: 'org', permission } satisfies AccessRule);
+
+export const ApiKeyAccess = (scope?: ApiScope) =>
+  SetMetadata(ACCESS_KEY, { kind: 'apikey', ...(scope ? { scope } : {}) } satisfies AccessRule);
 
 export type Principal =
   | { type: 'user'; userId: string; orgId?: string; role?: Role }

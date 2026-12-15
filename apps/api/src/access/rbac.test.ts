@@ -67,7 +67,7 @@ describe('access rules', () => {
     // Direct guard check with an unannotated handler.
     const { AccessGuard } = await import('./access.guard.js');
     const { Reflector } = await import('@nestjs/core');
-    const guard = new AccessGuard(new Reflector(), {} as never, {} as never);
+    const guard = new AccessGuard(new Reflector(), {} as never, {} as never, 'pepper');
     const ctx = { getHandler: () => function h() {}, getClass: () => class C {} } as never;
     await expect(guard.canActivate(ctx)).rejects.toThrow(/no access rule/);
   });

@@ -25,6 +25,16 @@ async function ensureRoles(c: pg.Client): Promise<void> {
     ['ddotmail_app', 'LOGIN NOBYPASSRLS NOSUPERUSER'],
     ['ddotmail_admin', 'LOGIN BYPASSRLS NOSUPERUSER'],
   ];
+  // Test files run in parallel and roles are cluster-wide: serialize with an advisory lock.
+  await c.query('select pg_advisory_lock(727001)');
+  try {
+    await createRoles(c, roles);
+  } finally {
+    await c.query('select pg_advisory_unlock(727001)');
+  }
+}
+
+async function createRoles(c: pg.Client, roles: [string, string][]): Promise<void> {
   for (const [name, attrs] of roles) {
     const { rowCount } = await c.query('select 1 from pg_roles where rolname = $1', [name]);
     if (rowCount) await c.query(`alter role ${name} ${attrs} password '${ROLE_PASSWORD}'`);
