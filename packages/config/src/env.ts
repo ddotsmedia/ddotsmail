@@ -46,6 +46,8 @@ export const envSchema = z.object({
   PROVIDER_ORDER: z.string().default('resend,ses,sendgrid,smtp'),
   /** Svix signing secret of the Resend webhook; the inbound endpoint is disabled when unset. */
   RESEND_WEBHOOK_SECRET: z.string().min(1).optional(),
+  /** From address of account emails (verification, password reset). Default: DdotsMail <no-reply@BASE_DOMAIN>. */
+  AUTH_EMAIL_FROM: z.string().min(3).optional(),
   /** Comma-separated verified emails that are platform admins (bootstrap; no DB flag needed). */
   PLATFORM_ADMIN_EMAILS: z.string().optional(),
   /** Platform admins must have TOTP 2FA (default true). Only set false on a local dev machine. */
