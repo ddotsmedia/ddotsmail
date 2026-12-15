@@ -2,6 +2,7 @@ import { Global, Module, type DynamicModule } from '@nestjs/common';
 import type { Db } from '@ddotmail/db';
 import { createAuth, type AuthMailer } from './auth.js';
 import type { AdminOpts } from '../admin/admin-opts.js';
+import type { ConfiguredOAuth } from './oauth-providers.js';
 import { AuthController } from './auth.controller.js';
 import { ADMIN_OPTS, AUTH, AUTH_MAILER, DB, TRUSTED_ORIGINS } from './tokens.js';
 
@@ -30,6 +31,8 @@ export type AuthModuleOptions = {
   queueCounts?: () => Promise<Record<string, number>>;
   /** Which sending providers have credentials configured (names only). */
   providers?: { name: string; configured: boolean }[];
+  /** Configured social login providers (see oauth-providers.ts). */
+  oauth?: ConfiguredOAuth[];
 };
 
 @Global()
@@ -56,6 +59,7 @@ export class AuthModule {
             queueCounts: o.queueCounts,
             providers: o.providers ?? [],
             dnsResolver: o.dnsResolver,
+            socialProviders: (o.oauth ?? []).map(({ id, label }) => ({ id, label })),
           } satisfies AdminOpts,
         },
       ],

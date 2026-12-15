@@ -15,6 +15,7 @@ import {
 import { createDb, createPool } from '@ddotmail/db';
 import { createRedis, createSendQueue } from '@ddotmail/engine';
 import { AppModule } from './app.module.js';
+import { configuredOAuth } from './auth/oauth-providers.js';
 import { createProviderMailer } from './auth/provider-mailer.js';
 import {
   BIG_RECEIVER_LIMITS,
@@ -118,6 +119,7 @@ async function bootstrap() {
       adminRequire2fa: env.ADMIN_REQUIRE_2FA !== 'false',
       queueCounts,
       providers: configuredProviders(env),
+      oauth: configuredOAuth(env, env.DASHBOARD_PUBLIC_URL),
     }),
     new FastifyAdapter(),
     { rawBody: true },
