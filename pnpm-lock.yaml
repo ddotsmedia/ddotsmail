@@ -50,6 +50,9 @@ importers:
       '@ddotmail/observability':
         specifier: workspace:*
         version: link:../../packages/observability
+      '@ddotmail/providers':
+        specifier: workspace:*
+        version: link:../../packages/providers
       '@ddotmail/shared':
         specifier: workspace:*
         version: link:../../packages/shared

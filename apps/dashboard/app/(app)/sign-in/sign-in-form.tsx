@@ -1,11 +1,46 @@
 'use client';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { ApiError, api } from '../../../lib/api';
 
 type Mode = 'sign-in' | 'sign-up' | 'verify' | 'totp';
 
-export function SignInForm({ initialMode }: { initialMode: 'sign-in' | 'sign-up' }) {
+const callbackURL = () => `${window.location.origin}/sign-in?verified=1`;
+
+export function SignInForm({
+  initialMode,
+  verified = false,
+}: {
+  initialMode: 'sign-in' | 'sign-up';
+  verified?: boolean;
+}) {
   const [mode, setMode] = useState<Mode>(initialMode);
+  const [emailDelivery, setEmailDelivery] = useState(true);
+  const [resent, setResent] = useState<string | null>(null);
+
+  // Already signed in: go straight to the app instead of showing the form again.
+  useEffect(() => {
+    api<{ session?: unknown } | null>('/auth/get-session')
+      .then((s) => {
+        if (s && s.session) window.location.href = '/orgs';
+      })
+      .catch(() => undefined);
+    api<{ data: { emailDelivery: boolean } }>('/v1/platform/status')
+      .then((r) => setEmailDelivery(r.data.emailDelivery))
+      .catch(() => undefined);
+  }, []);
+
+  async function resend() {
+    setResent(null);
+    try {
+      await api('/auth/send-verification-email', {
+        method: 'POST',
+        body: { email, callbackURL: callbackURL() },
+      });
+      setResent('Sent again. Check your inbox and spam folder.');
+    } catch (err) {
+      setResent((err as Error).message || 'Could not send the email');
+    }
+  }
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
@@ -17,7 +52,10 @@ export function SignInForm({ initialMode }: { initialMode: 'sign-in' | 'sign-up'
     setError(null);
     try {
       if (mode === 'sign-up') {
-        await api('/auth/sign-up/email', { method: 'POST', body: { name, email, password } });
+        await api('/auth/sign-up/email', {
+          method: 'POST',
+          body: { name, email, password, callbackURL: callbackURL() },
+        });
         setMode('verify');
       } else if (mode === 'totp') {
         await api('/auth/two-factor/verify-totp', { method: 'POST', body: { code } });
@@ -43,8 +81,25 @@ export function SignInForm({ initialMode }: { initialMode: 'sign-in' | 'sign-up'
     return (
       <section>
         <h1>Check your email</h1>
-        <p>We sent a verification link to {email || 'your address'}. Open it, then sign in.</p>
-        <button onClick={() => setMode('sign-in')}>Back to sign in</button>
+        <p>
+          We sent a verification link to <strong>{email || 'your address'}</strong>. Open it to
+          confirm your account, then sign in. Look in your spam folder too.
+        </p>
+        {!emailDelivery && (
+          <p className="error" role="alert">
+            Email sending is not set up on this server yet, so the link cannot arrive. The site
+            owner needs to add a sending provider key.
+          </p>
+        )}
+        <p>
+          <button onClick={() => void resend()} disabled={!email}>
+            Resend email
+          </button>{' '}
+          <button className="secondary" onClick={() => setMode('sign-in')}>
+            Back to sign in
+          </button>
+        </p>
+        {resent && <p role="status">{resent}</p>}
       </section>
     );
 
@@ -53,6 +108,9 @@ export function SignInForm({ initialMode }: { initialMode: 'sign-in' | 'sign-up'
       <h1>
         {mode === 'sign-up' ? 'Create account' : mode === 'totp' ? 'Two-factor code' : 'Sign in'}
       </h1>
+      {verified && mode === 'sign-in' && (
+        <p role="status">Your email is confirmed. Sign in to continue.</p>
+      )}
       <form onSubmit={submit}>
         {mode === 'totp' ? (
           <label>
