@@ -23,6 +23,8 @@ export const PERMISSIONS = [
   'suppression:manage',
   'domain:read',
   'domain:manage',
+  'template:read',
+  'template:manage',
   'billing:read',
   'billing:manage',
 ] as const;
@@ -51,6 +53,8 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     'suppression:manage',
     'domain:read',
     'domain:manage',
+    'template:read',
+    'template:manage',
   ],
   viewer: [
     'org:read',
@@ -61,6 +65,7 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     'webhook:read',
     'suppression:read',
     'domain:read',
+    'template:read',
   ],
   billing: ['org:read', 'member:read', 'billing:read', 'billing:manage'],
 };
@@ -79,5 +84,7 @@ export const API_SCOPES = [
   'domains:read',
   'domains:write',
   'webhooks:write',
+  'templates:read',
+  'templates:write',
 ] as const;
 export type ApiScope = (typeof API_SCOPES)[number];

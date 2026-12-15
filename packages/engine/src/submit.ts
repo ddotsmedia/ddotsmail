@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { renderTemplate, TemplateError, variablesSchema } from '@ddotmail/shared';
 import { and, eq, isNull, schema, sql, uuidv7, withTenant, type Db, type Tx } from '@ddotmail/db';
 import { fanOutEvents } from './events.js';
 import { findSuppressed } from './suppress.js';
@@ -32,6 +33,82 @@ export class IdempotencyConflictError extends Error {
 }
 
 export class InvalidEnvironmentError extends Error {}
+
+/** The template does not exist in this project, has no published version, or the variables do not fit. */
+export class TemplateRejectedError extends Error {
+  constructor(
+    readonly code:
+      | 'template_not_found'
+      | 'template_not_published'
+      | 'invalid_variables'
+      | 'invalid_template'
+      | 'output_too_large',
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+type Content = {
+  subject: string;
+  html: string | null;
+  text: string | null;
+  templateVersionId: string | null;
+};
+
+async function resolveContent(
+  tx: Tx,
+  ctx: SubmitContext,
+  input: SubmitEmailInput,
+): Promise<Content> {
+  if (!input.template) {
+    return {
+      subject: input.subject!,
+      html: input.html ?? null,
+      text: input.text ?? null,
+      templateVersionId: null,
+    };
+  }
+  const [t] = await tx
+    .select({ id: schema.templates.id, published: schema.templates.publishedVersion })
+    .from(schema.templates)
+    .where(
+      and(
+        eq(schema.templates.organizationId, ctx.orgId),
+        eq(schema.templates.projectId, ctx.projectId),
+        eq(schema.templates.id, input.template.id),
+        isNull(schema.templates.deletedAt),
+      ),
+    );
+  if (!t) throw new TemplateRejectedError('template_not_found', 'Template not found');
+  if (t.published === null)
+    throw new TemplateRejectedError('template_not_published', 'Template has no published version');
+  const [v] = await tx
+    .select()
+    .from(schema.templateVersions)
+    .where(
+      and(
+        eq(schema.templateVersions.organizationId, ctx.orgId),
+        eq(schema.templateVersions.templateId, t.id),
+        eq(schema.templateVersions.version, t.published),
+      ),
+    );
+  if (!v) throw new TemplateRejectedError('template_not_found', 'Template version not found');
+  try {
+    const out = renderTemplate(
+      v,
+      variablesSchema.parse(v.variablesSchema),
+      input.template.variables,
+    );
+    const subject = input.subject ?? out.subject;
+    if (subject.length > 998 || /[\u0000-\u001f\u007f]/.test(subject))
+      throw new TemplateError('invalid_variables', 'rendered subject is not valid');
+    return { subject, html: out.html ?? null, text: out.text ?? null, templateVersionId: v.id };
+  } catch (e) {
+    if (e instanceof TemplateError) throw new TemplateRejectedError(e.code, e.message);
+    throw e;
+  }
+}
 
 /** The From domain is not a verified domain of this project. */
 export class DomainNotVerifiedError extends Error {
@@ -113,6 +190,8 @@ export async function submitEmail(
       );
     if (!env) throw new InvalidEnvironmentError();
 
+    const content = await resolveContent(tx, ctx, input);
+
     // Send gate: real environments may only send from a verified domain (or a subdomain of one) of this project.
     if (!env.sandbox) {
       const fd = fromDomain(input.from);
@@ -178,9 +257,10 @@ export async function submitEmail(
       stream: input.stream,
       fromAddress: input.from,
       replyTo: input.reply_to ?? null,
-      subject: input.subject,
-      html: input.html ?? null,
-      text: input.text ?? null,
+      subject: content.subject,
+      html: content.html,
+      text: content.text,
+      templateVersionId: content.templateVersionId,
       headers: input.headers,
       tags: input.tags,
       apiKeyId: ctx.apiKeyId,

@@ -74,7 +74,8 @@ export const submitEmailSchema = z
       .trim()
       .min(1)
       .max(EMAIL_LIMITS.maxSubjectLength)
-      .regex(NO_CTL, 'control characters are not allowed'),
+      .regex(NO_CTL, 'control characters are not allowed')
+      .optional(),
     html: body.optional(),
     text: body.optional(),
     headers: z
@@ -90,12 +91,34 @@ export const submitEmailSchema = z
       )
       .max(EMAIL_LIMITS.maxTags)
       .default([]),
+    /** Send a published template instead of html/text. Variables are checked against the template's schema. */
+    template: z
+      .object({
+        id: z.string().uuid(),
+        variables: z
+          .record(
+            z.string().regex(/^[a-zA-Z][a-zA-Z0-9_]{0,63}$/),
+            z.union([z.string(), z.number(), z.boolean()]),
+          )
+          .default({}),
+      })
+      .optional(),
     stream: z.enum(['transactional', 'marketing']).default('transactional'),
     scheduled_at: z.coerce.date().optional(),
   })
   .superRefine((v, ctx) => {
-    if (v.html === undefined && v.text === undefined) {
-      ctx.addIssue({ code: 'custom', path: ['html'], message: 'html or text is required' });
+    if (v.template) {
+      if (v.html !== undefined || v.text !== undefined)
+        ctx.addIssue({
+          code: 'custom',
+          path: ['template'],
+          message: 'template cannot be combined with html or text',
+        });
+    } else {
+      if (v.subject === undefined || v.subject === '')
+        ctx.addIssue({ code: 'custom', path: ['subject'], message: 'subject is required' });
+      if (v.html === undefined && v.text === undefined)
+        ctx.addIssue({ code: 'custom', path: ['html'], message: 'html or text is required' });
     }
     const all = [...v.to, ...v.cc, ...v.bcc].map((a) => a.toLowerCase());
     if (all.length > EMAIL_LIMITS.maxRecipients) {

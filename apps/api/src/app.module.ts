@@ -13,6 +13,8 @@ import { InboundWebhooksController } from './webhooks/inbound.controller.js';
 import { DomainsService } from './domains/domains.service.js';
 import { DomainsController, ApiDomainsController } from './domains/domains.controller.js';
 import { SmtpCredentialsController } from './keys/smtp-credentials.controller.js';
+import { TemplatesService } from './templates/templates.service.js';
+import { TemplatesController, ApiTemplatesController } from './templates/templates.controller.js';
 import { SuppressionsController } from './webhooks/suppressions.controller.js';
 import { APP_FILTER } from '@nestjs/core';
 import { ProblemFilter } from './access/problem.filter.js';
@@ -40,6 +42,8 @@ export class AppModule {
         SuppressionsController,
         InboundWebhooksController,
         DomainsController,
+        TemplatesController,
+        ApiTemplatesController,
         ApiDomainsController,
         ...extraControllers,
       ],
@@ -70,6 +74,7 @@ export class AppModule {
           },
         },
         DomainsService,
+        TemplatesService,
         RouteRegistry,
       ],
     };

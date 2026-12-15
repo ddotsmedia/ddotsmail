@@ -16,12 +16,30 @@ export type Tenant = {
     suppressionId: string;
     domainId: string;
     credentialId: string;
+    templateId: string;
   };
   token: string;
 };
 
 /** Sample bodies for write routes, keyed "METHOD /path". A missing entry fails the suite on purpose. */
 export const SAMPLE_BODIES: Record<string, object> = {
+  'POST /v1/orgs/:orgId/projects/:projectId/templates': {
+    name: 'sample-tpl',
+    subject: 's',
+    text: 't',
+  },
+  'POST /v1/orgs/:orgId/projects/:projectId/templates/:templateId/versions': {
+    subject: 's',
+    text: 't',
+  },
+  'POST /v1/orgs/:orgId/projects/:projectId/templates/:templateId/versions/:version/publish': {},
+  'POST /v1/orgs/:orgId/projects/:projectId/templates/:templateId/versions/:version/render': {
+    variables: { name: 'x' },
+  },
+  'POST /v1/templates': { name: 'sample-key-tpl', subject: 's', text: 't' },
+  'POST /v1/templates/:templateId/versions': { subject: 's', text: 't' },
+  'POST /v1/templates/:templateId/versions/:version/publish': {},
+  'POST /v1/templates/:templateId/versions/:version/render': { variables: { name: 'x' } },
   'POST /v1/orgs/:orgId/projects/:projectId/environments/:environmentId/smtp-credentials': {
     name: 'sample',
   },
@@ -87,6 +105,14 @@ export async function seedTenant(t: TestApp, label: string): Promise<Tenant> {
   const credentialId = (
     await t.req(cookie, 'POST', `${envBase}/smtp-credentials`, { name: 'smtp' })
   ).body.data.id as string;
+  const templateId = (
+    await t.req(cookie, 'POST', `/v1/orgs/${orgId}/projects/${projectId}/templates`, {
+      name: `tpl-${label}`,
+      subject: 'Hi {{name}}',
+      text: 'Hello {{name}}',
+      variables: { name: { type: 'string', required: true } },
+    })
+  ).body.data.id as string;
   const suppressionId = (
     await t.req(cookie, 'POST', `/v1/orgs/${orgId}/suppressions`, {
       address: `blocked@${label}.example.com`,
@@ -105,13 +131,14 @@ export async function seedTenant(t: TestApp, label: string): Promise<Tenant> {
       suppressionId,
       domainId,
       credentialId,
+      templateId,
     },
     token: key.body.data.token,
   };
 }
 
 const fill = (path: string, p: Record<string, string>) =>
-  path.replace(/:(\w+)/g, (_, k: string) => p[k] ?? '');
+  path.replace(/:(\w+)/g, (_, k: string) => p[k] ?? (k === 'version' ? '1' : ''));
 
 export type Violation = string;
 
@@ -185,7 +212,7 @@ function safeJson(s: string): unknown {
 
 async function snapshot(t: TestApp, b: Tenant): Promise<Json> {
   const org = b.ids.orgId;
-  const [projects, envs, keys, audit, hooks, sups, doms, creds] = await Promise.all([
+  const [projects, envs, keys, audit, hooks, sups, doms, creds, tpls] = await Promise.all([
     t.db.admin.select().from(schema.projects).where(eq(schema.projects.organizationId, org)),
     t.db.admin
       .select()
@@ -215,6 +242,14 @@ async function snapshot(t: TestApp, b: Tenant): Promise<Json> {
       .select({ id: schema.smtpCredentials.id, r: schema.smtpCredentials.revokedAt })
       .from(schema.smtpCredentials)
       .where(eq(schema.smtpCredentials.organizationId, org)),
+    t.db.admin
+      .select({
+        id: schema.templates.id,
+        p: schema.templates.publishedVersion,
+        d: schema.templates.deletedAt,
+      })
+      .from(schema.templates)
+      .where(eq(schema.templates.organizationId, org)),
   ]);
-  return { projects, envs, keys, audit, hooks, sups, doms, creds };
+  return { projects, envs, keys, audit, hooks, sups, doms, creds, tpls };
 }

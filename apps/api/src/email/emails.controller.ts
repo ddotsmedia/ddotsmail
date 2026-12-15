@@ -24,6 +24,7 @@ import {
   IdempotencyConflictError,
   InvalidEnvironmentError,
   submitEmail,
+  TemplateRejectedError,
 } from '@ddotmail/engine';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -72,6 +73,12 @@ export class EmailsController {
     } catch (e) {
       if (e instanceof IdempotencyConflictError) {
         throw new HttpException({ error: 'idempotency_conflict', message: e.message }, 422);
+      }
+      if (e instanceof TemplateRejectedError) {
+        throw new HttpException(
+          { error: e.code, message: e.message },
+          e.code === 'template_not_found' ? 404 : 422,
+        );
       }
       if (e instanceof DomainNotVerifiedError) {
         throw new HttpException({ error: 'domain_not_verified', message: e.message }, 403);
