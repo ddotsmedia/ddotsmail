@@ -1,5 +1,6 @@
 import {
   CanActivate,
+  ServiceUnavailableException,
   ForbiddenException,
   Inject,
   Injectable,
@@ -10,7 +11,8 @@ import {
 import { Reflector } from '@nestjs/core';
 import { can } from '@ddotmail/shared';
 import { eq, and, sql, withTenant, schema, type Db } from '@ddotmail/db';
-import { AUTH, DB, TRUSTED_ORIGINS } from '../auth/tokens.js';
+import { ADMIN_OPTS, AUTH, DB, TRUSTED_ORIGINS } from '../auth/tokens.js';
+import type { AdminOpts } from '../admin/admin-opts.js';
 import type { Auth } from '../auth/auth.js';
 import { KEY_PEPPER } from '../keys/tokens.js';
 import { parseKey, verifySecret } from '../keys/key-crypto.js';
@@ -30,6 +32,14 @@ export class AccessGuard implements CanActivate {
     @Inject(DB) private readonly db: Db,
     @Inject(KEY_PEPPER) private readonly pepper: string,
     @Inject(TRUSTED_ORIGINS) private readonly trustedOrigins: string[] = [],
+    @Inject(ADMIN_OPTS)
+    private readonly admin: AdminOpts = {
+      db: null,
+      emails: [],
+      require2fa: true,
+      signupEnv: true,
+      providers: [],
+    },
   ) {}
 
   async canActivate(ctx: ExecutionContext): Promise<boolean> {
@@ -66,20 +76,59 @@ export class AccessGuard implements CanActivate {
       return true;
     }
 
+    if (rule.kind === 'platform_admin') {
+      await this.assertPlatformAdmin(userId);
+      req.principal = { type: 'user', userId, platformAdmin: true };
+      return true;
+    }
+
     const orgId = (req.params as Record<string, string> | undefined)?.orgId;
     if (!orgId || !UUID_RE.test(orgId)) throw new NotFoundException();
     const [m] = await withTenant(this.db, { orgId, userId }, (tx) =>
       tx
-        .select({ role: schema.memberships.role })
+        .select({ role: schema.memberships.role, deletedAt: schema.organizations.deletedAt })
         .from(schema.memberships)
+        .innerJoin(
+          schema.organizations,
+          eq(schema.organizations.id, schema.memberships.organizationId),
+        )
         .where(
           and(eq(schema.memberships.organizationId, orgId), eq(schema.memberships.userId, userId)),
         ),
     );
-    if (!m) throw new NotFoundException();
+    // Organizations deleted by a platform admin disappear for their members.
+    if (!m || m.deletedAt) throw new NotFoundException();
     if (!can(m.role, rule.permission)) throw new ForbiddenException();
     req.principal = { type: 'user', userId, orgId, role: m.role as never };
     return true;
+  }
+
+  /**
+   * Non-admins get 404 so the admin surface cannot be discovered. An admin without TOTP 2FA gets a
+   * 403 with code admin_2fa_required so the dashboard can send them to enrol.
+   */
+  private async assertPlatformAdmin(userId: string): Promise<void> {
+    const [u] = await this.db
+      .select({
+        email: schema.users.email,
+        verified: schema.users.emailVerified,
+        flag: schema.users.isPlatformAdmin,
+        twoFactor: schema.users.twoFactorEnabled,
+        disabledAt: schema.users.disabledAt,
+      })
+      .from(schema.users)
+      .where(eq(schema.users.id, userId));
+    const isAdmin =
+      !!u &&
+      !u.disabledAt &&
+      (u.flag || (u.verified && this.admin.emails.includes(u.email.toLowerCase())));
+    if (!isAdmin) throw new NotFoundException();
+    if (!this.admin.db) throw new ServiceUnavailableException('Admin database is not configured');
+    if (this.admin.require2fa && !u.twoFactor)
+      throw new ForbiddenException({
+        message: 'Platform admin access requires two-factor authentication',
+        error: 'admin_2fa_required',
+      });
   }
 
   private async authenticateKey(req: AuthedRequest, scope?: string): Promise<boolean> {

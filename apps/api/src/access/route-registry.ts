@@ -27,7 +27,8 @@ export function scanController(ctor: abstract new (...a: never[]) => object): Ro
   const classRule = Reflect.getMetadata(ACCESS_KEY, ctor) as AccessRule | undefined;
   for (const name of Object.getOwnPropertyNames(ctor.prototype)) {
     if (name === 'constructor') continue;
-    const fn = (ctor.prototype as Record<string, unknown>)[name];
+    // Read the descriptor so accessors (getters) on the controller are never invoked.
+    const fn = Object.getOwnPropertyDescriptor(ctor.prototype, name)?.value as unknown;
     if (typeof fn !== 'function') continue;
     const method = Reflect.getMetadata(METHOD_METADATA, fn) as RequestMethod | undefined;
     if (method === undefined) continue;

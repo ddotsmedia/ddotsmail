@@ -1,7 +1,9 @@
 import { betterAuth } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { twoFactor } from 'better-auth/plugins';
-import { schema, uuidv7, type Db } from '@ddotmail/db';
+import { APIError, createAuthMiddleware } from 'better-auth/api';
+import { eq, schema, uuidv7, type Db } from '@ddotmail/db';
+import { isSignupOpen } from '../admin/settings.js';
 
 export type AuthMailer = {
   sendVerification(to: string, url: string, token: string): Promise<void>;
@@ -16,6 +18,8 @@ export type AuthOptions = {
   mailer: AuthMailer;
   production: boolean;
   signupEnabled?: boolean;
+  /** Admin-role handle: reads the runtime signup switch (platform_settings). */
+  adminDb?: Db | null;
 };
 
 export function createAuth(o: AuthOptions) {
@@ -57,6 +61,24 @@ export function createAuth(o: AuthOptions) {
       sendVerificationEmail: async ({ user, url, token }) => {
         await o.mailer.sendVerification(user.email, url, token);
       },
+    },
+    hooks: {
+      before: createAuthMiddleware(async (ctx) => {
+        if (ctx.path === '/sign-up/email' && o.adminDb && !(await isSignupOpen(o.adminDb)))
+          throw new APIError('FORBIDDEN', { message: 'Sign-up is currently closed' });
+        if (ctx.path === '/sign-in/email') {
+          const email = String((ctx.body as { email?: unknown } | undefined)?.email ?? '')
+            .trim()
+            .toLowerCase();
+          if (!email) return;
+          const [u] = await o.db
+            .select({ disabledAt: schema.users.disabledAt })
+            .from(schema.users)
+            .where(eq(schema.users.email, email));
+          if (u?.disabledAt)
+            throw new APIError('FORBIDDEN', { message: 'This account is disabled' });
+        }
+      }),
     },
     plugins: [twoFactor({ issuer: 'DdotsMail' })],
   });

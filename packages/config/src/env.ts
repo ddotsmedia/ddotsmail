@@ -46,6 +46,10 @@ export const envSchema = z.object({
   PROVIDER_ORDER: z.string().default('resend,ses,sendgrid,smtp'),
   /** Svix signing secret of the Resend webhook; the inbound endpoint is disabled when unset. */
   RESEND_WEBHOOK_SECRET: z.string().min(1).optional(),
+  /** Comma-separated verified emails that are platform admins (bootstrap; no DB flag needed). */
+  PLATFORM_ADMIN_EMAILS: z.string().optional(),
+  /** Platform admins must have TOTP 2FA (default true). Only set false on a local dev machine. */
+  ADMIN_REQUIRE_2FA: z.enum(['true', 'false']).default('true'),
   /** Bearer token for GET /metrics on the API; the endpoint is disabled (404) when unset. */
   METRICS_TOKEN: z.string().min(16).optional(),
   REDIS_URL: z.string().url().default(`redis://127.0.0.1:${PORTS.redis}`),
@@ -77,6 +81,24 @@ function withoutBlanks(
   return Object.fromEntries(
     Object.entries(source).filter(([, v]) => v !== undefined && v.trim() !== ''),
   );
+}
+
+/** Lower-cased bootstrap admin emails from PLATFORM_ADMIN_EMAILS. */
+export function platformAdminEmails(env: Pick<Env, 'PLATFORM_ADMIN_EMAILS'>): string[] {
+  return (env.PLATFORM_ADMIN_EMAILS ?? '')
+    .split(',')
+    .map((e) => e.trim().toLowerCase())
+    .filter((e) => e.includes('@'));
+}
+
+/** Which sending providers have credentials (names only, never values). */
+export function configuredProviders(env: Env): { name: string; configured: boolean }[] {
+  return [
+    { name: 'resend', configured: Boolean(env.RESEND_API_KEY) },
+    { name: 'ses', configured: Boolean(env.SES_REGION && env.SES_ACCESS_KEY_ID) },
+    { name: 'sendgrid', configured: Boolean(env.SENDGRID_API_KEY) },
+    { name: 'smtp', configured: Boolean(env.SMTP_RELAY_HOST) },
+  ];
 }
 
 export function parseEnv(source: Record<string, string | undefined> = process.env): Env {

@@ -43,6 +43,10 @@ export type TestAppOptions = {
   resendWebhookSecret?: string;
   /** Hook to register extra Fastify plugins before the app starts (metrics tests). */
   beforeInit?: (fastify: import('fastify').FastifyInstance) => void;
+  platformAdminEmails?: string[];
+  adminRequire2fa?: boolean;
+  /** Pass null to boot without the admin database (admin routes answer 503). */
+  adminDb?: null;
 };
 
 export async function createTestApp(opts: TestAppOptions = {}): Promise<TestApp> {
@@ -72,6 +76,10 @@ export async function createTestApp(opts: TestAppOptions = {}): Promise<TestApp>
           baseDomain: 'ddotsmail.com',
           dnsResolver: { txt: async (h) => zone.get(h) ?? [] },
           webhookResolver: async () => [{ address: '93.184.216.34', family: 4 as const }],
+          adminDb: opts.adminDb === null ? null : db.admin,
+          platformAdminEmails: opts.platformAdminEmails,
+          adminRequire2fa: opts.adminRequire2fa,
+          providers: [{ name: 'resend', configured: false }],
         },
         opts.extraControllers,
       ),
