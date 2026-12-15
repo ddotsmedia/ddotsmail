@@ -6,3 +6,4 @@ export * from './sweep.js';
 export * from './events.js';
 export * from './suppress.js';
 export * from './webhooks/index.js';
+export * from './domains/index.js';
