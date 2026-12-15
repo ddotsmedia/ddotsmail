@@ -1,11 +1,11 @@
 'use client';
 import { useState, type FormEvent } from 'react';
-import { ApiError, api } from '../../lib/api';
+import { ApiError, api } from '../../../lib/api';
 
 type Mode = 'sign-in' | 'sign-up' | 'verify' | 'totp';
 
-export default function SignIn() {
-  const [mode, setMode] = useState<Mode>('sign-in');
+export function SignInForm({ initialMode }: { initialMode: 'sign-in' | 'sign-up' }) {
+  const [mode, setMode] = useState<Mode>(initialMode);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');

@@ -1,7 +1,7 @@
 'use client';
 import { use, useState, type FormEvent } from 'react';
-import { api } from '../../../../../lib/api';
-import { useApi } from '../../../../../lib/use-api';
+import { api } from '../../../../../../lib/api';
+import { useApi } from '../../../../../../lib/use-api';
 
 type Env = { id: string; name: string; sandbox: boolean };
 type Project = { id: string; name: string };
