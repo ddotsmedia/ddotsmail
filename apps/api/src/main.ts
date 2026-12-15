@@ -30,7 +30,12 @@ async function bootstrap() {
       : null;
   let queue: ReturnType<typeof createSendQueue> | undefined;
   const queueCounts = async () => {
-    queue ??= createSendQueue(createRedis(env.REDIS_URL));
+    if (!queue) {
+      const redis = createRedis(env.REDIS_URL);
+      // The admin queue page reports Redis errors itself (with a timeout); don't log every reconnect.
+      redis.on('error', () => undefined);
+      queue = createSendQueue(redis);
+    }
     return queue.getJobCounts('waiting', 'active', 'delayed', 'failed', 'completed');
   };
   const app = await NestFactory.create<NestFastifyApplication>(
