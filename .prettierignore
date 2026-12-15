@@ -6,3 +6,4 @@ pnpm-lock.yaml
 tasks
 *.tsbuildinfo
 next-env.d.ts
+packages/db/drizzle
