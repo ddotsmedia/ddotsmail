@@ -5,7 +5,8 @@
 server {
     listen 80;
     server_name app.<BASE_DOMAIN>;
-    return 301 https://$host$request_uri;
+    location /.well-known/acme-challenge/ { root /var/www/ddotmail-acme; }
+    location / { return 301 https://$host$request_uri; }
 }
 
 server {
@@ -13,8 +14,8 @@ server {
     http2 on;
     server_name app.<BASE_DOMAIN>;
 
-    ssl_certificate     /path/to/app.<BASE_DOMAIN>/fullchain.pem;
-    ssl_certificate_key /path/to/app.<BASE_DOMAIN>/privkey.pem;
+    ssl_certificate     /etc/letsencrypt/live/ddotmail-web/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/ddotmail-web/privkey.pem;
 
     client_max_body_size 1m;
     server_tokens off;

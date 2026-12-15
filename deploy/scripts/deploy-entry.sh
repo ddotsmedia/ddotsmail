@@ -1,15 +1,22 @@
 #!/usr/bin/env bash
-# SSH forced command for the GitHub Actions deploy key. Install once, root-owned and not writable by others:
-#   install -m 755 -o root -g root deploy/scripts/deploy-entry.sh /opt/ddotmail/deploy-entry.sh
-# The key can run only this script, and the script accepts only "deploy <tag>" with a release-looking tag.
+# SSH forced command for the GitHub Actions key. Installed once by hand (see RUNBOOK), root-owned. The key can run only
+# the fixed verbs below, with a validated tag where one is needed. Everything else lives in the repo and follows main.
 set -euo pipefail
-read -r verb tag extra <<<"${SSH_ORIGINAL_COMMAND:-}"
-if [ "${verb:-}" != "deploy" ] || [ -n "${extra:-}" ] || ! [[ "${tag:-}" =~ ^v[0-9][0-9A-Za-z._-]{0,40}$ ]]; then
-  echo "refused: expected 'deploy <tag>' with a tag like v0.1.0" >&2
-  exit 2
-fi
+read -r verb arg extra <<<"${SSH_ORIGINAL_COMMAND:-}"
+tagre='^v[0-9][0-9A-Za-z._-]{0,40}$'
+case "${verb:-}" in
+  install | deploy) [[ "${arg:-}" =~ $tagre ]] || { echo "refused: $verb needs a tag like v0.1.0" >&2; exit 2; } ;;
+  status | nginx-http | certs | nginx-ssl | smtp-open | smtp-close) [ -z "${arg:-}" ] || { echo "refused: $verb takes no argument" >&2; exit 2; } ;;
+  *) echo "refused: unknown action" >&2; exit 2 ;;
+esac
+[ -z "${extra:-}" ] || { echo "refused: too many arguments" >&2; exit 2; }
+
 repo=/opt/ddotmail/repo
-# Compose files and scripts follow main, fast-forward only. A diverged checkout fails here instead of being overwritten.
+if [ ! -d "$repo/.git" ]; then
+  case "$verb" in status | install) git clone --quiet https://github.com/ddotsmedia/ddotsmail.git "$repo" ;; *) echo "not installed yet: run install first" >&2; exit 1 ;; esac
+fi
+# Scripts and compose files follow main, fast-forward only. A diverged checkout fails here instead of being overwritten.
 git -C "$repo" fetch --quiet origin main
 git -C "$repo" merge --ff-only --quiet origin/main
-exec bash "$repo/deploy/scripts/remote-deploy.sh" "$tag"
+if [ "$verb" = deploy ]; then exec bash "$repo/deploy/scripts/remote-deploy.sh" "$arg"; fi
+exec bash "$repo/deploy/scripts/ops.sh" "$verb" ${arg:+"$arg"}

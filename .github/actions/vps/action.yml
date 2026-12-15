@@ -1,0 +1,37 @@
+name: Run a DdotMail action on the VPS
+description: Connects with the deploy-only SSH key. The key's forced command allows a fixed list of actions only.
+inputs:
+  command:
+    description: 'One of: status, install <tag>, deploy <tag>, nginx-http, certs, nginx-ssl, smtp-open, smtp-close'
+    required: true
+  host:
+    required: true
+  user:
+    required: true
+  key:
+    required: true
+  known_hosts:
+    required: true
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        COMMAND: ${{ inputs.command }}
+        VPS_HOST: ${{ inputs.host }}
+        VPS_USER: ${{ inputs.user }}
+        VPS_SSH_KEY: ${{ inputs.key }}
+        VPS_KNOWN_HOSTS: ${{ inputs.known_hosts }}
+      run: |
+        for v in VPS_HOST VPS_USER VPS_SSH_KEY VPS_KNOWN_HOSTS; do
+          [ -n "${!v}" ] || { echo "secret $v is not set (see deploy/RUNBOOK.md, GitHub Actions section)"; exit 1; }
+        done
+        install -m 700 -d ~/.ssh
+        printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/deploy_key
+        chmod 600 ~/.ssh/deploy_key
+        printf '%s\n' "$VPS_KNOWN_HOSTS" > ~/.ssh/known_hosts
+        status=0
+        ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
+          -o ServerAliveInterval=15 "$VPS_USER@$VPS_HOST" "$COMMAND" || status=$?
+        rm -f ~/.ssh/deploy_key
+        exit $status

@@ -164,7 +164,8 @@ describe('image size discipline', () => {
     expect(Object.keys(wf.on)).toEqual(['workflow_dispatch']);
     const remote = read('scripts/remote-deploy.sh');
     const entry = read('scripts/deploy-entry.sh');
-    for (const t of [remote, entry, rootRead('.github/workflows/deploy.yml')]) {
+    const ops = read('scripts/ops.sh');
+    for (const t of [remote, entry, ops, rootRead('.github/workflows/deploy.yml')]) {
       expect(t).not.toMatch(/prune|down -v|--volumes|rm -rf|git (reset|push|checkout)/);
     }
     expect(remote).toContain('docker compose -p ddotmail');
@@ -172,5 +173,31 @@ describe('image size discipline', () => {
     expect(entry).toContain('--ff-only');
     expect(entry).toContain('^v[0-9]');
     expect(read('RUNBOOK.md')).toContain('command=\\"/opt/ddotmail/deploy-entry.sh\\"');
+  });
+  it('every VPS workflow is manual only, uses the forced-command action and the verbs match the entry script', () => {
+    const names = ['deploy', 'vps-install', 'vps-status', 'vps-web', 'vps-smtp'];
+    for (const n of names) {
+      const wf = parse(rootRead(`.github/workflows/${n}.yml`)) as { on: Record<string, unknown> };
+      expect(Object.keys(wf.on)).toEqual(['workflow_dispatch']);
+      expect(rootRead(`.github/workflows/${n}.yml`)).toContain('./.github/actions/vps');
+    }
+    const entry = read('scripts/deploy-entry.sh');
+    for (const verb of [
+      'install',
+      'deploy',
+      'status',
+      'nginx-http',
+      'certs',
+      'nginx-ssl',
+      'smtp-open',
+      'smtp-close',
+    ])
+      expect(entry).toContain(verb);
+    expect(entry).toContain('unknown action');
+    expect(rootRead('.github/workflows/vps-smtp.yml')).toContain("inputs.confirm == 'YES'");
+    const ops = read('scripts/ops.sh');
+    expect(ops).toContain('not overwriting');
+    expect(ops).toContain('deploy/.env already exists: left untouched');
+    expect(ops).not.toMatch(/cat deploy\/\.env|echo "\$\(val (AUTH|DB_|REDIS|METRICS)/);
   });
 });

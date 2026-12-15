@@ -1,0 +1,23 @@
+name: vps-status
+
+# Read-only report for DdotMail on the VPS: disk, containers, ports, health, nginx files, certificates, DNS.
+# Manual only. Output never contains secrets.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  status:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/vps
+        with:
+          command: status
+          host: ${{ secrets.VPS_HOST }}
+          user: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          known_hosts: ${{ secrets.VPS_KNOWN_HOSTS }}

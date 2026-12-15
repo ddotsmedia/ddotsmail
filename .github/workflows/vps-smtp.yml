@@ -1,0 +1,39 @@
+name: vps-smtp
+
+# Opens or closes the public SMTP ports 465 and 587 (two new UFW rules, then the gateway with the public override).
+# Needs the smtp certificate from vps-web first. Separate environment so it can have its own required reviewers.
+# Manual only.
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        type: choice
+        required: true
+        options: [open, close]
+      confirm:
+        description: 'Type YES to confirm'
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  smtp:
+    if: inputs.confirm == 'YES'
+    runs-on: ubuntu-latest
+    environment: production-smtp
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/vps
+        with:
+          command: smtp-${{ inputs.action }}
+          host: ${{ secrets.VPS_HOST }}
+          user: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          known_hosts: ${{ secrets.VPS_KNOWN_HOSTS }}

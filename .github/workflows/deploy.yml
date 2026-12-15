@@ -37,23 +37,11 @@ jobs:
               -H "Accept: application/vnd.oci.image.index.v1+json, application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json" \
               "https://ghcr.io/v2/${{ github.repository_owner }}/ddotmail-$n/manifests/$TAG" || { echo "image ddotmail-$n:$TAG not found"; exit 1; }
           done
-      - name: Deploy over SSH (forced command, health check, automatic rollback)
-        env:
-          TAG: ${{ inputs.tag }}
-          VPS_HOST: ${{ secrets.VPS_HOST }}
-          VPS_USER: ${{ secrets.VPS_USER }}
-          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
-          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
-        run: |
-          for v in VPS_HOST VPS_USER VPS_SSH_KEY VPS_KNOWN_HOSTS; do
-            [ -n "${!v}" ] || { echo "secret $v is not set"; exit 1; }
-          done
-          install -m 700 -d ~/.ssh
-          printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/deploy_key
-          chmod 600 ~/.ssh/deploy_key
-          printf '%s\n' "$VPS_KNOWN_HOSTS" > ~/.ssh/known_hosts
-          ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
-            -o ServerAliveInterval=15 "$VPS_USER@$VPS_HOST" "deploy $TAG"
-      - name: Remove the key
-        if: always()
-        run: rm -f ~/.ssh/deploy_key
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/vps
+        with:
+          command: deploy ${{ inputs.tag }}
+          host: ${{ secrets.VPS_HOST }}
+          user: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          known_hosts: ${{ secrets.VPS_KNOWN_HOSTS }}
