@@ -4,6 +4,7 @@ import { cookies } from 'next/headers';
 import './globals.css';
 import { SignOut } from './sign-out';
 import { Announcement } from './announcement';
+import { AdminLink } from './admin-link';
 
 // App screens (sign-in, dashboard, admin) are never indexed; marketing pages live on the bare domain.
 export const metadata: Metadata = { robots: { index: false, follow: false } };
@@ -21,6 +22,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
           <>
             <a href="/orgs">Organizations</a>
             <a href="/account/security">Security</a>
+            <AdminLink />
           </>
         )}
         {/* Shows "Sign out" with a live session, otherwise a "Sign in" link. */}

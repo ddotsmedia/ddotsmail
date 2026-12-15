@@ -26,7 +26,19 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
   }, []);
 
   if (state === 'loading') return <p className="muted">Loading…</p>;
-  if (state === 'denied') return <h1>Not found</h1>;
+  if (state === 'denied')
+    return (
+      <section>
+        <h1>No admin access</h1>
+        <p>
+          This page is for DdotsMail platform admins, and your account is not one. If it should be,
+          ask an existing admin to grant it under Admin, Users.
+        </p>
+        <p>
+          <a href="/orgs">Back to your organizations</a>
+        </p>
+      </section>
+    );
   if (state === 'unavailable')
     return (
       <section>

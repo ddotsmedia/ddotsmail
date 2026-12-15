@@ -13,6 +13,7 @@ import { can } from '@ddotmail/shared';
 import { eq, and, sql, withTenant, schema, type Db } from '@ddotmail/db';
 import { ADMIN_OPTS, AUTH, DB, TRUSTED_ORIGINS } from '../auth/tokens.js';
 import type { AdminOpts } from '../admin/admin-opts.js';
+import { adminStatus } from '../admin/status.js';
 import type { Auth } from '../auth/auth.js';
 import { KEY_PEPPER } from '../keys/tokens.js';
 import { parseKey, verifySecret } from '../keys/key-crypto.js';
@@ -108,23 +109,10 @@ export class AccessGuard implements CanActivate {
    * 403 with code admin_2fa_required so the dashboard can send them to enrol.
    */
   private async assertPlatformAdmin(userId: string): Promise<void> {
-    const [u] = await this.db
-      .select({
-        email: schema.users.email,
-        verified: schema.users.emailVerified,
-        flag: schema.users.isPlatformAdmin,
-        twoFactor: schema.users.twoFactorEnabled,
-        disabledAt: schema.users.disabledAt,
-      })
-      .from(schema.users)
-      .where(eq(schema.users.id, userId));
-    const isAdmin =
-      !!u &&
-      !u.disabledAt &&
-      (u.flag || (u.verified && this.admin.emails.includes(u.email.toLowerCase())));
-    if (!isAdmin) throw new NotFoundException();
-    if (!this.admin.db) throw new ServiceUnavailableException('Admin database is not configured');
-    if (this.admin.require2fa && !u.twoFactor)
+    const st = await adminStatus(this.db, this.admin, userId);
+    if (!st.isAdmin) throw new NotFoundException();
+    if (!st.dbReady) throw new ServiceUnavailableException('Admin database is not configured');
+    if (this.admin.require2fa && !st.twoFactor)
       throw new ForbiddenException({
         message: 'Platform admin access requires two-factor authentication',
         error: 'admin_2fa_required',

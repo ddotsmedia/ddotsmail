@@ -64,6 +64,19 @@ describe('platform admin access', () => {
     expect(r.body.code).toBe('admin_2fa_required');
   });
 
+  it('/v1/me/admin tells the user their own standing', async () => {
+    expect((await t.req(cust.cookie, 'GET', '/v1/me/admin')).body.data).toEqual({
+      platformAdmin: false,
+    });
+    expect((await t.req(admin, 'GET', '/v1/me/admin')).body.data).toEqual({
+      platformAdmin: true,
+      twoFactorEnabled: false,
+      twoFactorRequired: true,
+      ready: false,
+    });
+    expect((await t.req(undefined, 'GET', '/v1/me/admin')).status).toBe(401);
+  });
+
   it('with 2FA the bootstrap admin gets in', async () => {
     await t.db.admin
       .update(schema.users)
