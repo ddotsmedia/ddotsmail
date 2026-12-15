@@ -2,11 +2,15 @@
 # Server-side operations behind the GitHub Actions workflows. Only touches the `ddotmail` compose project, files named
 # ddotmail-* and certbot lineages ddotmail-*. It never cleans up images, never removes volumes, never overwrites an
 # existing .env or another site's file, and never prints a secret (an Actions log of a public repository is public).
-# Usage: ops.sh status | install <tag> | nginx-http | certs | nginx-ssl | smtp-open | smtp-close
+# Usage: ops.sh status | logs <service> | install <tag> | nginx-http | certs | nginx-ssl | smtp-open | smtp-close
 set -euo pipefail
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$root"
 verb="${1:?verb}"
+# Keep the forced-command entry script in step with the repository (new actions arrive through main, by pull request).
+if [ -f /opt/ddotmail/deploy-entry.sh ] && ! cmp -s deploy/scripts/deploy-entry.sh /opt/ddotmail/deploy-entry.sh; then
+  install -m 755 -o root -g root deploy/scripts/deploy-entry.sh /opt/ddotmail/deploy-entry.sh && echo "deploy-entry.sh updated"
+fi
 domain_default=ddotsmail.com
 C() { docker compose -p ddotmail --env-file deploy/.env -f deploy/compose.prod.yml "$@"; }
 val() { sed -n "s/^$1=//p" deploy/.env | head -1; }
@@ -61,6 +65,13 @@ status)
   echo "== dns (from this host)"
   dom="$domain_default"; [ -f deploy/.env ] && dom="$(domain)"
   for h in api app docs smtp; do echo "$h.$dom: $(getent hosts "$h.$dom" 2>/dev/null | awk '{print $1}')"; done
+  ;;
+
+logs)
+  svc="${2:?service}"
+  echo "== state"; docker inspect -f 'status={{.State.Status}} exit={{.State.ExitCode}} oom={{.State.OOMKilled}} restarts={{.RestartCount}} error={{.State.Error}}' "ddotmail-$svc" 2>&1 || true
+  echo "== last 40 log lines (secrets masked)"
+  docker logs --tail 40 "ddotmail-$svc" 2>&1 | sed -E 's/((password|passwd|secret|token|api[_-]?key|requirepass)[A-Za-z_]*[=: ]+)[^ ]+/\1***/Ig' || true
   ;;
 
 install)
