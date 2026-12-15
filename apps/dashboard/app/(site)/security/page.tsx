@@ -4,8 +4,8 @@ import { contactEmail } from '../../../lib/public-pages';
 import s from '../../landing.module.css';
 
 export const metadata: Metadata = {
-  title: 'Security · DdotMail',
-  description: 'How DdotMail protects your account, your keys and your data.',
+  title: 'Security · DdotsMail',
+  description: 'How DdotsMail protects your account, your keys and your data.',
 };
 
 export default async function Security() {
@@ -15,7 +15,7 @@ export default async function Security() {
     <SitePage
       eyebrow="Security"
       title="How we protect your account and your mail."
-      lede="A summary of the controls built into DdotMail. It describes how the service works today and is not a certification."
+      lede="A summary of the controls built into DdotsMail. It describes how the service works today and is not a certification."
     >
       <div className={s.prose}>
         <h2>Accounts</h2>

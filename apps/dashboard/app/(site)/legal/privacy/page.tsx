@@ -5,8 +5,8 @@ import { contactEmail } from '../../../../lib/public-pages';
 import s from '../../../landing.module.css';
 
 export const metadata: Metadata = {
-  title: 'Privacy policy · DdotMail',
-  description: 'How DdotMail collects and uses personal data.',
+  title: 'Privacy policy · DdotsMail',
+  description: 'How DdotsMail collects and uses personal data.',
 };
 
 export default async function Privacy() {
@@ -18,9 +18,9 @@ export default async function Privacy() {
         <LegalDraftNotice />
         <h2>Who we are</h2>
         <p>
-          DdotMail is operated by Ddotsmedia [legal entity name, registered address]. For the data
+          DdotsMail is operated by Ddotsmedia [legal entity name, registered address]. For the data
           you give us about yourself and your team, we are the controller. For the email content and
-          recipient addresses you send through DdotMail, you are the controller and we process that
+          recipient addresses you send through DdotsMail, you are the controller and we process that
           data on your behalf.
         </p>
         <h2>What we collect</h2>

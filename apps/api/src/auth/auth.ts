@@ -20,7 +20,7 @@ export type AuthOptions = {
 
 export function createAuth(o: AuthOptions) {
   return betterAuth({
-    appName: 'DdotMail',
+    appName: 'DdotsMail',
     baseURL: o.baseURL,
     basePath: '/auth',
     secret: o.secret,
@@ -58,7 +58,7 @@ export function createAuth(o: AuthOptions) {
         await o.mailer.sendVerification(user.email, url, token);
       },
     },
-    plugins: [twoFactor({ issuer: 'DdotMail' })],
+    plugins: [twoFactor({ issuer: 'DdotsMail' })],
   });
 }
 

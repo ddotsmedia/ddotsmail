@@ -3,8 +3,8 @@ import { SitePage } from '../../../components/site-chrome';
 import s from '../../landing.module.css';
 
 export const metadata: Metadata = {
-  title: 'Pricing · DdotMail',
-  description: 'DdotMail plans: start free with 3,000 emails a month. Paid plans are coming soon.',
+  title: 'Pricing · DdotsMail',
+  description: 'DdotsMail plans: start free with 3,000 emails a month. Paid plans are coming soon.',
 };
 
 const yes = '✓';
@@ -41,7 +41,7 @@ const faq: [string, string][] = [
   ],
   [
     'Can I send marketing email?',
-    'DdotMail is built for transactional email: sign-ups, receipts, password resets and notifications. Bulk marketing to lists you did not collect with consent is not allowed under the acceptable use policy.',
+    'DdotsMail is built for transactional email: sign-ups, receipts, password resets and notifications. Bulk marketing to lists you did not collect with consent is not allowed under the acceptable use policy.',
   ],
   [
     'Do you offer dedicated IPs?',

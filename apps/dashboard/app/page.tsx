@@ -3,7 +3,7 @@ import { SiteFooter, SiteHeader, siteContext } from '../components/site-chrome';
 import s from './landing.module.css';
 
 export const metadata: Metadata = {
-  title: 'DdotMail · Email API and SMTP for developers',
+  title: 'DdotsMail · Email API and SMTP for developers',
   description:
     'Send transactional email from your app with a simple REST API or SMTP. Verified domains, templates, message logs and webhooks. Built by Ddotsmedia.',
 };
@@ -57,7 +57,7 @@ export default async function Landing() {
                 Email that just <em>arrives</em>.
               </h1>
               <p className={s.lede}>
-                DdotMail is the email API for developers. Send transactional email from any stack
+                DdotsMail is the email API for developers. Send transactional email from any stack
                 with a clean REST API or plain SMTP, on your own verified domain, and see exactly
                 what happened to every message.
               </p>

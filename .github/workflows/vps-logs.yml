@@ -1,6 +1,6 @@
 name: vps-logs
 
-# Read-only: container state and the last 40 log lines of one DdotMail service, with secrets masked. Manual only.
+# Read-only: container state and the last 40 log lines of one DdotsMail service, with secrets masked. Manual only.
 on:
   workflow_dispatch:
     inputs:

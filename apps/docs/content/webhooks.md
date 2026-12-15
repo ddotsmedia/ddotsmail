@@ -1,6 +1,6 @@
 # Webhooks
 
-Add an endpoint in the dashboard and choose the events you want. DdotMail sends a `POST` with a JSON body for each event.
+Add an endpoint in the dashboard and choose the events you want. DdotsMail sends a `POST` with a JSON body for each event.
 
 ## Events
 

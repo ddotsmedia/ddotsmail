@@ -7,7 +7,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
     <>
       <nav>
         <a href="/orgs">
-          <strong>DdotMail</strong>
+          <strong>DdotsMail</strong>
         </a>
         <a href="/orgs">Organizations</a>
         <span style={{ marginLeft: 'auto' }}>

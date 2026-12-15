@@ -27,7 +27,7 @@ nginx_dir() {
   else echo "cannot find the host's nginx include directory" >&2; exit 1; fi
 }
 
-# How nginx answers each DdotMail hostname right now, by Host header on the loopback (HTTP and HTTPS). Read-only.
+# How nginx answers each DdotsMail hostname right now, by Host header on the loopback (HTTP and HTTPS). Read-only.
 probe() {
   local dom h
   dom="$(domain)"
@@ -275,7 +275,7 @@ certs)
     install -d /etc/letsencrypt/renewal-hooks/deploy
     cat > "$hook" <<HOOK
 #!/bin/sh
-# Copies the renewed smtp certificate for DdotMail only and restarts only its gateway.
+# Copies the renewed smtp certificate for DdotsMail only and restarts only its gateway.
 [ "\$(basename "\$RENEWED_LINEAGE")" = ddotmail-smtp ] || exit 0
 install -m 640 -o 1000 -g 1000 "\$RENEWED_LINEAGE/privkey.pem" "\$RENEWED_LINEAGE/fullchain.pem" "$certdir/"
 docker restart ddotmail-gateway >/dev/null 2>&1 || true
@@ -412,7 +412,7 @@ verify-first)
   ;;
 
 diag)
-  # Read-only: why would a DdotMail name end up on another site? Prints only routing-related directives of other sites
+  # Read-only: why would a DdotsMail name end up on another site? Prints only routing-related directives of other sites
   # (names, listen, default_server, return, map, ssl_certificate paths), never whole files.
   dom="$(domain)"; conf="$(nginx -T 2>/dev/null || true)"; vip="$(getent ahostsv4 "app.$dom" | awk 'NR==1{print $1}')"
   echo "== nginx version"; nginx -v 2>&1

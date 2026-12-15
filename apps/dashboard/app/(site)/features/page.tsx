@@ -3,7 +3,7 @@ import { SitePage, siteContext } from '../../../components/site-chrome';
 import s from '../../landing.module.css';
 
 export const metadata: Metadata = {
-  title: 'Features · DdotMail',
+  title: 'Features · DdotsMail',
   description:
     'REST API, SMTP relay, verified domains, templates, logs, webhooks, suppressions, teams and audit logs.',
 };

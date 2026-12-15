@@ -5,8 +5,8 @@ import { contactEmail } from '../../../../lib/public-pages';
 import s from '../../../landing.module.css';
 
 export const metadata: Metadata = {
-  title: 'Acceptable use policy · DdotMail',
-  description: 'What you may and may not send with DdotMail.',
+  title: 'Acceptable use policy · DdotsMail',
+  description: 'What you may and may not send with DdotsMail.',
 };
 
 export default async function AcceptableUse() {
@@ -17,7 +17,7 @@ export default async function AcceptableUse() {
       <div className={s.prose}>
         <LegalDraftNotice />
         <p>
-          DdotMail is for email that recipients expect: account messages, receipts, notifications
+          DdotsMail is for email that recipients expect: account messages, receipts, notifications
           and similar transactional mail. This policy protects recipients and every customer who
           shares our sending reputation.
         </p>
@@ -44,7 +44,7 @@ export default async function AcceptableUse() {
         </p>
         <h2>Reporting abuse</h2>
         <p>
-          If you received email through DdotMail that you did not ask for, forward it with its
+          If you received email through DdotsMail that you did not ask for, forward it with its
           headers to <a href={`mailto:${email}?subject=Abuse%20report`}>{email}</a>.
         </p>
       </div>

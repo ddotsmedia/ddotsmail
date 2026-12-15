@@ -1,6 +1,6 @@
 # SMTP
 
-If your application already speaks SMTP, point it at the DdotMail gateway.
+If your application already speaks SMTP, point it at the DdotsMail gateway.
 
 | Setting             | Value                                            |
 | ------------------- | ------------------------------------------------ |
