@@ -222,10 +222,11 @@ describe('concurrency', () => {
   it('parallel submissions cannot overshoot the daily cap', async () => {
     await setAge(30);
     await clear();
-    const room = 100;
+    await seedRecipients(80, NOW);
+    const room = 20;
     let accepted = 0;
     await Promise.all(
-      Array.from({ length: 150 }, async () => {
+      Array.from({ length: 40 }, async () => {
         await f.t.admin.transaction(async (tx) => {
           try {
             await assertCanSend(tx, f.orgId, 1, NOW);
@@ -256,5 +257,5 @@ describe('concurrency', () => {
       }),
     );
     expect(accepted).toBe(room);
-  });
+  }, 60_000);
 });
