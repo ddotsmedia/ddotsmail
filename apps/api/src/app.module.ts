@@ -39,6 +39,7 @@ import {
   AdminWebhooksController,
 } from './admin/resources.controller.js';
 import { AdminPlatformController, PublicPlatformController } from './admin/platform.controller.js';
+import { MeAdminController } from './admin/me.controller.js';
 
 @Module({})
 export class AppModule {
@@ -75,6 +76,7 @@ export class AppModule {
         AdminAbuseController,
         AdminWebhooksController,
         PublicPlatformController,
+        MeAdminController,
         ...extraControllers,
       ],
       providers: [

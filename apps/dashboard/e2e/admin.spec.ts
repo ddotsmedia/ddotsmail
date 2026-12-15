@@ -52,12 +52,14 @@ test('non-admins see nothing at /admin', async ({ page }) => {
   await page.getByRole('button', { name: 'Create organization' }).click();
   await expect(page.getByRole('link', { name: 'Victim Co' })).toBeVisible();
   await page.goto('/admin');
-  await expect(page.getByRole('heading', { name: 'Not found' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'No admin access' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Admin', exact: true })).toHaveCount(0);
 });
 
 test('admin enrols 2FA, then manages an organization and settings', async ({ page }) => {
   await signUpAndIn(page, ADMIN);
-  await page.goto('/admin');
+  // Admins see an Admin link in the top bar.
+  await page.getByRole('navigation').getByRole('link', { name: 'Admin', exact: true }).click();
   await expect(
     page.getByRole('heading', { name: 'Two-factor authentication required' }),
   ).toBeVisible();
