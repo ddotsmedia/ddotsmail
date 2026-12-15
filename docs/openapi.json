@@ -20,10 +20,14 @@
       "get": {
         "operationId": "listDomains",
         "summary": "List sending domains",
-        "tags": ["Domains"],
+        "tags": [
+          "Domains"
+        ],
         "security": [
           {
-            "bearerAuth": ["domains:read"]
+            "bearerAuth": [
+              "domains:read"
+            ]
           }
         ],
         "parameters": [],
@@ -53,10 +57,14 @@
       "post": {
         "operationId": "createDomain",
         "summary": "Add a sending domain",
-        "tags": ["Domains"],
+        "tags": [
+          "Domains"
+        ],
         "security": [
           {
-            "bearerAuth": ["domains:write"]
+            "bearerAuth": [
+              "domains:write"
+            ]
           }
         ],
         "parameters": [],
@@ -73,7 +81,9 @@
                     "maxLength": 253
                   }
                 },
-                "required": ["name"]
+                "required": [
+                  "name"
+                ]
               }
             }
           }
@@ -106,10 +116,14 @@
       "get": {
         "operationId": "getDomain",
         "summary": "Get a domain with its DNS records",
-        "tags": ["Domains"],
+        "tags": [
+          "Domains"
+        ],
         "security": [
           {
-            "bearerAuth": ["domains:read"]
+            "bearerAuth": [
+              "domains:read"
+            ]
           }
         ],
         "parameters": [
@@ -148,10 +162,14 @@
       "delete": {
         "operationId": "deleteDomain",
         "summary": "Remove a domain",
-        "tags": ["Domains"],
+        "tags": [
+          "Domains"
+        ],
         "security": [
           {
-            "bearerAuth": ["domains:write"]
+            "bearerAuth": [
+              "domains:write"
+            ]
           }
         ],
         "parameters": [
@@ -192,10 +210,14 @@
       "post": {
         "operationId": "verifyDomain",
         "summary": "Check the domain’s DNS now",
-        "tags": ["Domains"],
+        "tags": [
+          "Domains"
+        ],
         "security": [
           {
-            "bearerAuth": ["domains:write"]
+            "bearerAuth": [
+              "domains:write"
+            ]
           }
         ],
         "parameters": [
@@ -236,10 +258,14 @@
       "post": {
         "operationId": "sendEmail",
         "summary": "Send an email (queued; returns 202 with the message id)",
-        "tags": ["Emails"],
+        "tags": [
+          "Emails"
+        ],
         "security": [
           {
-            "bearerAuth": ["emails:send"]
+            "bearerAuth": [
+              "emails:send"
+            ]
           }
         ],
         "parameters": [],
@@ -335,7 +361,10 @@
                           "pattern": "^[A-Za-z0-9_.@-]{1,256}$"
                         }
                       },
-                      "required": ["name", "value"]
+                      "required": [
+                        "name",
+                        "value"
+                      ]
                     }
                   },
                   "template": {
@@ -354,20 +383,32 @@
                           "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,63}$"
                         },
                         "additionalProperties": {
-                          "type": ["string", "number", "boolean"]
+                          "type": [
+                            "string",
+                            "number",
+                            "boolean"
+                          ]
                         }
                       }
                     },
-                    "required": ["id"]
+                    "required": [
+                      "id"
+                    ]
                   },
                   "stream": {
                     "default": "transactional",
                     "type": "string",
-                    "enum": ["transactional", "marketing"]
+                    "enum": [
+                      "transactional",
+                      "marketing"
+                    ]
                   },
                   "scheduled_at": {}
                 },
-                "required": ["from", "to"]
+                "required": [
+                  "from",
+                  "to"
+                ]
               }
             }
           }
@@ -398,10 +439,14 @@
       "get": {
         "operationId": "listEmails",
         "summary": "List sent emails, newest first",
-        "tags": ["Emails"],
+        "tags": [
+          "Emails"
+        ],
         "security": [
           {
-            "bearerAuth": ["emails:read"]
+            "bearerAuth": [
+              "emails:read"
+            ]
           }
         ],
         "parameters": [
@@ -452,10 +497,14 @@
       "get": {
         "operationId": "getEmail",
         "summary": "Get an email and its recipients",
-        "tags": ["Emails"],
+        "tags": [
+          "Emails"
+        ],
         "security": [
           {
-            "bearerAuth": ["emails:read"]
+            "bearerAuth": [
+              "emails:read"
+            ]
           }
         ],
         "parameters": [
@@ -496,10 +545,14 @@
       "get": {
         "operationId": "listEmailEvents",
         "summary": "List an email’s delivery events",
-        "tags": ["Emails"],
+        "tags": [
+          "Emails"
+        ],
         "security": [
           {
-            "bearerAuth": ["emails:read"]
+            "bearerAuth": [
+              "emails:read"
+            ]
           }
         ],
         "parameters": [
@@ -540,10 +593,14 @@
       "get": {
         "operationId": "listTemplates",
         "summary": "List templates",
-        "tags": ["Templates"],
+        "tags": [
+          "Templates"
+        ],
         "security": [
           {
-            "bearerAuth": ["templates:read"]
+            "bearerAuth": [
+              "templates:read"
+            ]
           }
         ],
         "parameters": [],
@@ -573,10 +630,14 @@
       "post": {
         "operationId": "createTemplate",
         "summary": "Create a template (version 1, unpublished)",
-        "tags": ["Templates"],
+        "tags": [
+          "Templates"
+        ],
         "security": [
           {
-            "bearerAuth": ["templates:write"]
+            "bearerAuth": [
+              "templates:write"
+            ]
           }
         ],
         "parameters": [],
@@ -617,20 +678,31 @@
                         "type": {
                           "default": "string",
                           "type": "string",
-                          "enum": ["string", "number", "boolean"]
+                          "enum": [
+                            "string",
+                            "number",
+                            "boolean"
+                          ]
                         },
                         "required": {
                           "default": false,
                           "type": "boolean"
                         },
                         "default": {
-                          "type": ["string", "number", "boolean"]
+                          "type": [
+                            "string",
+                            "number",
+                            "boolean"
+                          ]
                         }
                       }
                     }
                   }
                 },
-                "required": ["name", "subject"]
+                "required": [
+                  "name",
+                  "subject"
+                ]
               }
             }
           }
@@ -663,10 +735,14 @@
       "get": {
         "operationId": "getTemplate",
         "summary": "Get a template and its versions",
-        "tags": ["Templates"],
+        "tags": [
+          "Templates"
+        ],
         "security": [
           {
-            "bearerAuth": ["templates:read"]
+            "bearerAuth": [
+              "templates:read"
+            ]
           }
         ],
         "parameters": [
@@ -705,10 +781,14 @@
       "delete": {
         "operationId": "deleteTemplate",
         "summary": "Delete a template",
-        "tags": ["Templates"],
+        "tags": [
+          "Templates"
+        ],
         "security": [
           {
-            "bearerAuth": ["templates:write"]
+            "bearerAuth": [
+              "templates:write"
+            ]
           }
         ],
         "parameters": [
@@ -749,10 +829,14 @@
       "post": {
         "operationId": "createTemplateVersion",
         "summary": "Add a template version",
-        "tags": ["Templates"],
+        "tags": [
+          "Templates"
+        ],
         "security": [
           {
-            "bearerAuth": ["templates:write"]
+            "bearerAuth": [
+              "templates:write"
+            ]
           }
         ],
         "parameters": [
@@ -797,20 +881,30 @@
                         "type": {
                           "default": "string",
                           "type": "string",
-                          "enum": ["string", "number", "boolean"]
+                          "enum": [
+                            "string",
+                            "number",
+                            "boolean"
+                          ]
                         },
                         "required": {
                           "default": false,
                           "type": "boolean"
                         },
                         "default": {
-                          "type": ["string", "number", "boolean"]
+                          "type": [
+                            "string",
+                            "number",
+                            "boolean"
+                          ]
                         }
                       }
                     }
                   }
                 },
-                "required": ["subject"]
+                "required": [
+                  "subject"
+                ]
               }
             }
           }
@@ -843,10 +937,14 @@
       "post": {
         "operationId": "publishTemplateVersion",
         "summary": "Publish a template version",
-        "tags": ["Templates"],
+        "tags": [
+          "Templates"
+        ],
         "security": [
           {
-            "bearerAuth": ["templates:write"]
+            "bearerAuth": [
+              "templates:write"
+            ]
           }
         ],
         "parameters": [
@@ -895,10 +993,14 @@
       "post": {
         "operationId": "renderTemplateVersion",
         "summary": "Render a template version with variables (preview)",
-        "tags": ["Templates"],
+        "tags": [
+          "Templates"
+        ],
         "security": [
           {
-            "bearerAuth": ["templates:read"]
+            "bearerAuth": [
+              "templates:read"
+            ]
           }
         ],
         "parameters": [
@@ -933,7 +1035,11 @@
                       "type": "string"
                     },
                     "additionalProperties": {
-                      "type": ["string", "number", "boolean"]
+                      "type": [
+                        "string",
+                        "number",
+                        "boolean"
+                      ]
                     }
                   }
                 }
@@ -969,10 +1075,14 @@
       "get": {
         "operationId": "getUsage",
         "summary": "Usage of this key’s project",
-        "tags": ["Usage"],
+        "tags": [
+          "Usage"
+        ],
         "security": [
           {
-            "bearerAuth": ["emails:read"]
+            "bearerAuth": [
+              "emails:read"
+            ]
           }
         ],
         "parameters": [
@@ -1032,7 +1142,9 @@
       "get": {
         "operationId": "whoami",
         "summary": "Describe the calling API key",
-        "tags": ["Whoami"],
+        "tags": [
+          "Whoami"
+        ],
         "security": [
           {
             "bearerAuth": []
@@ -1075,7 +1187,10 @@
     "schemas": {
       "Problem": {
         "type": "object",
-        "required": ["status", "code"],
+        "required": [
+          "status",
+          "code"
+        ],
         "properties": {
           "type": {
             "type": "string"
