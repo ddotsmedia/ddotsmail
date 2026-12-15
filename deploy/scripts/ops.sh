@@ -64,19 +64,19 @@ put_new() {
   fi
   install -m 644 "$2" "$1"; echo "wrote $1"
 }
-# Our own ddotmail-root-* files may be updated (the previous copy is kept in a .bak next to a temp dir and restored if the test fails).
+# Our own ddotmail-root-* files may be updated; the previous copy is kept in /var/tmp and restored if nginx -t fails.
 put_ours() {
   if [ -e "$1" ] && cmp -s "$1" "$2"; then echo "unchanged: $1"; return 0; fi
-  if [ -e "$1" ]; then cp -p "$1" "$1.prev"; echo "updating $1"; else echo "new $1"; fi
+  if [ -e "$1" ]; then cp -p "$1" "/var/tmp/$(basename "$1").prev"; echo "updating $1"; else echo "new $1"; fi
   install -m 644 "$2" "$1"
 }
 reload_or_restore() {
   if nginx -t 2>&1; then nginx -s reload && sleep 2 && echo "nginx reloaded"; else
     echo "nginx -t failed: restoring" >&2
-    if [ -e "$1.prev" ]; then mv "$1.prev" "$1"; else rm -f "$1"; fi
+    if [ -e "/var/tmp/$(basename "$1").prev" ]; then mv "/var/tmp/$(basename "$1").prev" "$1"; else rm -f "$1"; fi
     nginx -t 2>&1 || true; exit 1
   fi
-  rm -f "$1.prev"
+  rm -f "/var/tmp/$(basename "$1").prev"
 }
 reload_or_revert() {
   if nginx -t 2>&1; then nginx -s reload && sleep 2 && echo "nginx reloaded"; else
