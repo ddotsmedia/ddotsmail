@@ -279,6 +279,8 @@ export const auditLogs = pgTable(
 
 /** Tables protected by org-id RLS (organizations is special-cased by id). */
 export const TENANT_TABLES = [
+  'templates',
+  'template_versions',
   'smtp_credentials',
   'domains',
   'domain_dns_records',
@@ -326,6 +328,59 @@ export const idempotencyKeys = pgTable(
   ],
 );
 
+export const templates = pgTable(
+  'templates',
+  {
+    id: id(),
+    organizationId: uuid('organization_id').notNull(),
+    projectId: uuid('project_id').notNull(),
+    name: text('name').notNull(),
+    /** Version number that sends use; null until a version is published. */
+    publishedVersion: integer('published_version'),
+    deletedAt: timestamp('deleted_at', { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.organizationId, t.projectId],
+      foreignColumns: [projects.organizationId, projects.id],
+      name: 'templates_org_project_fk',
+    }).onDelete('cascade'),
+    unique('templates_org_id_uq').on(t.organizationId, t.id),
+    uniqueIndex('templates_project_name_uq')
+      .on(t.projectId, t.name)
+      .where(sql`deleted_at is null`),
+  ],
+);
+
+/** Versions are immutable: an edit is a new version. */
+export const templateVersions = pgTable(
+  'template_versions',
+  {
+    id: id(),
+    organizationId: uuid('organization_id').notNull(),
+    templateId: uuid('template_id').notNull(),
+    version: integer('version').notNull(),
+    subject: text('subject').notNull(),
+    html: text('html'),
+    text: text('text'),
+    variablesSchema: jsonb('variables_schema')
+      .notNull()
+      .default(sql`'{}'::jsonb`),
+    createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.organizationId, t.templateId],
+      foreignColumns: [templates.organizationId, templates.id],
+      name: 'template_versions_org_template_fk',
+    }).onDelete('cascade'),
+    unique('template_versions_template_version_uq').on(t.templateId, t.version),
+    unique('template_versions_org_id_uq').on(t.organizationId, t.id),
+  ],
+);
+
 export const emailMessages = pgTable(
   'email_messages',
   {
@@ -347,6 +402,7 @@ export const emailMessages = pgTable(
       .notNull()
       .default(sql`'[]'::jsonb`),
     apiKeyId: uuid('api_key_id').references(() => apiKeys.id, { onDelete: 'set null' }),
+    templateVersionId: uuid('template_version_id'),
     scheduledAt: timestamp('scheduled_at', { withTimezone: true }),
     status: text('status').notNull().default('accepted'),
     createdAt: createdAt(),
