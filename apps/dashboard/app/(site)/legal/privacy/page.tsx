@@ -1,19 +1,28 @@
 import type { Metadata } from 'next';
+import { pageMetadata } from '../../../../lib/seo';
 import { SitePage, siteContext } from '../../../../components/site-chrome';
 import { LegalDraftNotice } from '../../../../components/legal-draft';
 import { contactEmail } from '../../../../lib/public-pages';
 import s from '../../../landing.module.css';
 
-export const metadata: Metadata = {
-  title: 'Privacy policy · DdotsMail',
+export const metadata: Metadata = pageMetadata({
+  path: '/legal/privacy',
+  title: 'Privacy policy',
   description: 'How DdotsMail collects and uses personal data.',
-};
+});
+// Static HTML, cached at the edge for an hour and refreshed in the background.
+export const revalidate = 3600;
 
-export default async function Privacy() {
-  const { links } = await siteContext();
+export default function Privacy() {
+  const { links } = siteContext();
   const email = contactEmail(links.base);
   return (
-    <SitePage eyebrow="Legal" title="Privacy policy" lede="Last updated: [date]">
+    <SitePage
+      path="/legal/privacy"
+      eyebrow="Legal"
+      title="Privacy policy"
+      lede="Last updated: [date]"
+    >
       <div className={s.prose}>
         <LegalDraftNotice />
         <h2>Who we are</h2>

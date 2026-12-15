@@ -1,13 +1,34 @@
 import type { ReactNode } from 'react';
-import { cookies, headers } from 'next/headers';
 import { siteLinks, type SiteLinks } from '../lib/site';
 import { PUBLIC_PAGES } from '../lib/public-pages';
+import { breadcrumbLd, ldJson, organizationLd, websiteLd } from '../lib/seo';
 import s from '../app/landing.module.css';
 
-export async function siteContext(): Promise<{ links: SiteLinks; signedIn: boolean }> {
-  const links = siteLinks((await headers()).get('host'), process.env.BASE_DOMAIN);
-  const signedIn = (await cookies()).getAll().some((c) => c.name.endsWith('session_token'));
-  return { links, signedIn };
+/**
+ * Links for the public site. They come from BASE_DOMAIN, not from the request, so marketing pages
+ * render the same on every host and can be served as static, cacheable HTML.
+ */
+export function siteContext(): { links: SiteLinks } {
+  return { links: siteLinks(null, process.env.BASE_DOMAIN) };
+}
+
+/** Structured data for a page: Organization and WebSite everywhere, plus page-specific nodes. */
+export function JsonLd({ nodes = [] }: { nodes?: Record<string, unknown>[] }) {
+  return (
+    <script
+      type="application/ld+json"
+      dangerouslySetInnerHTML={{ __html: ldJson([organizationLd(), websiteLd(), ...nodes]) }}
+    />
+  );
+}
+
+/** Keyboard users jump past the header straight to the page content. */
+export function SkipLink() {
+  return (
+    <a className={s.skip} href="#content">
+      Skip to content
+    </a>
+  );
 }
 
 function Brand() {
@@ -21,7 +42,7 @@ function Brand() {
   );
 }
 
-export function SiteHeader({ links, signedIn }: { links: SiteLinks; signedIn: boolean }) {
+export function SiteHeader({ links }: { links: SiteLinks }) {
   return (
     <header className={s.header}>
       <div className={s.wrap}>
@@ -33,20 +54,12 @@ export function SiteHeader({ links, signedIn }: { links: SiteLinks; signedIn: bo
           <a href="/changelog">Changelog</a>
         </nav>
         <div className={s.actions}>
-          {signedIn ? (
-            <a className={s.btnPrimary} href="/orgs">
-              Open dashboard
-            </a>
-          ) : (
-            <>
-              <a className={s.btnGhost} href="/sign-in">
-                Sign in
-              </a>
-              <a className={s.btnPrimary} href="/sign-in?mode=sign-up">
-                Create account
-              </a>
-            </>
-          )}
+          <a className={s.btnGhost} href="/sign-in">
+            Sign in
+          </a>
+          <a className={s.btnPrimary} href="/sign-in?mode=sign-up">
+            Create account
+          </a>
         </div>
       </div>
     </header>
@@ -96,22 +109,34 @@ export function SiteFooter({ links }: { links: SiteLinks }) {
 }
 
 /** Shared shell for public pages that are not the landing page. */
-export async function SitePage({
+export function SitePage({
+  path,
   eyebrow,
   title,
   lede,
+  ld = [],
   children,
 }: {
+  /** Path of this page, for the breadcrumb trail in structured data. */
+  path: string;
   eyebrow?: string;
   title: string;
   lede?: ReactNode;
+  /** Extra JSON-LD nodes for this page. */
+  ld?: Record<string, unknown>[];
   children: ReactNode;
 }) {
-  const { links, signedIn } = await siteContext();
+  const { links } = siteContext();
+  const name = PUBLIC_PAGES.find((p) => p.path === path)?.title ?? eyebrow ?? title;
+  const crumbs = [{ name: 'Home', path: '/' }];
+  if (path.startsWith('/legal/')) crumbs.push({ name: 'Legal', path: '/legal/terms' });
+  crumbs.push({ name, path });
   return (
     <div className={s.page}>
-      <SiteHeader links={links} signedIn={signedIn} />
-      <main>
+      <JsonLd nodes={[breadcrumbLd(crumbs), ...ld]} />
+      <SkipLink />
+      <SiteHeader links={links} />
+      <main id="content">
         <section className={s.pageHead}>
           <div className={s.wrap}>
             {eyebrow && <p className={s.eyebrow}>{eyebrow}</p>}

@@ -1,19 +1,28 @@
 import type { Metadata } from 'next';
+import { pageMetadata } from '../../../../lib/seo';
 import { SitePage, siteContext } from '../../../../components/site-chrome';
 import { LegalDraftNotice } from '../../../../components/legal-draft';
 import { contactEmail } from '../../../../lib/public-pages';
 import s from '../../../landing.module.css';
 
-export const metadata: Metadata = {
-  title: 'Terms of service · DdotsMail',
+export const metadata: Metadata = pageMetadata({
+  path: '/legal/terms',
+  title: 'Terms of service',
   description: 'The terms for using DdotsMail.',
-};
+});
+// Static HTML, cached at the edge for an hour and refreshed in the background.
+export const revalidate = 3600;
 
-export default async function Terms() {
-  const { links } = await siteContext();
+export default function Terms() {
+  const { links } = siteContext();
   const email = contactEmail(links.base);
   return (
-    <SitePage eyebrow="Legal" title="Terms of service" lede="Last updated: [date]">
+    <SitePage
+      path="/legal/terms"
+      eyebrow="Legal"
+      title="Terms of service"
+      lede="Last updated: [date]"
+    >
       <div className={s.prose}>
         <LegalDraftNotice />
         <h2>1. Agreement</h2>

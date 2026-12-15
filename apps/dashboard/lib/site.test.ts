@@ -5,7 +5,7 @@ describe('siteLinks', () => {
   it('uses the root domain as is', () => {
     expect(siteLinks('ddotsmail.com')).toEqual({
       base: 'ddotsmail.com',
-      docs: 'https://docs.ddotsmail.com',
+      docs: 'https://ddotsmail.com/docs',
       api: 'https://api.ddotsmail.com',
       smtp: 'smtp.ddotsmail.com',
     });

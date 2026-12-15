@@ -8,6 +8,10 @@ services:
     build:
       context: ..
       dockerfile: apps/dashboard/Dockerfile
-      args: { API_INTERNAL_URL: 'http://ddotmail-api:4500' }
+      args:
+        {
+          API_INTERNAL_URL: 'http://ddotmail-api:4500',
+          DOCS_INTERNAL_URL: 'http://ddotmail-docs:8080',
+        }
   docs:
     build: { context: .., dockerfile: apps/docs/Dockerfile }

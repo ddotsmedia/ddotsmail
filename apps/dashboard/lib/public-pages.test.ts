@@ -1,7 +1,9 @@
 import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { PUBLIC_PAGES, contactEmail } from './public-pages';
-import { checkStatus } from './status';
+import { config as proxyConfig } from '../proxy';
+import { breadcrumbLd, faqLd, isAliasHost, ldJson, pageMetadata, siteOrigin } from './seo';
+import { llmsTxt, securityTxt } from './text-files';
 
 const appDir = new URL('../app/', import.meta.url);
 
@@ -27,26 +29,69 @@ describe('contactEmail', () => {
   });
 });
 
-describe('checkStatus', () => {
-  const ok = async () => new Response('{}', { status: 200 });
-  it('reports the API up when readyz is 200', async () => {
-    const r = await checkStatus('http://api', ok);
-    expect(r.find((c) => c.name === 'Email API')?.state).toBe('up');
+describe('canonical host', () => {
+  it('the proxy covers every public page', () => {
+    const m = proxyConfig.matcher;
+    for (const p of PUBLIC_PAGES) {
+      const covered =
+        m.includes(p.path) ||
+        m.some((x) => x.endsWith('/:path*') && p.path.startsWith(x.slice(0, -7)));
+      expect(covered, p.path).toBe(true);
+    }
   });
-  it('reports down on non-2xx or network error', async () => {
-    const bad = async () => new Response('', { status: 503 });
-    const boom = async () => {
-      throw new Error('ECONNREFUSED');
-    };
-    expect((await checkStatus('http://api', bad))[1]?.state).toBe('down');
-    expect((await checkStatus('http://api', boom))[1]?.state).toBe('down');
+  it('treats app., www. and admin. as aliases of the bare domain', () => {
+    for (const h of ['app.ddotsmail.com', 'www.ddotsmail.com', 'ADMIN.ddotsmail.com:443'])
+      expect(isAliasHost(h)).toBe(true);
+    for (const h of ['ddotsmail.com', 'localhost:4501', '127.0.0.1', null, 'api.ddotsmail.com'])
+      expect(isAliasHost(h)).toBe(false);
   });
-  it('calls readyz on the given base', async () => {
-    let seen = '';
-    await checkStatus('http://api:4500/', async (u) => {
-      seen = u;
-      return new Response('{}');
+  it('canonical origin is the bare domain', () => {
+    expect(siteOrigin('app.example.org')).toBe('https://example.org');
+    expect(siteOrigin('localhost')).toBe('https://ddotsmail.com');
+  });
+  it('page metadata carries a canonical, Open Graph and a large Twitter card', () => {
+    const m = pageMetadata({ path: '/pricing', title: 'Pricing', description: 'd' });
+    expect(m.alternates?.canonical).toBe('/pricing');
+    expect(m.openGraph).toMatchObject({
+      url: '/pricing',
+      title: 'Pricing · DdotsMail',
+      siteName: 'DdotsMail',
     });
-    expect(seen).toBe('http://api:4500/readyz');
+    expect(m.twitter).toMatchObject({ card: 'summary_large_image' });
+  });
+});
+
+describe('structured data', () => {
+  it('escapes < so the JSON cannot close its script tag', () => {
+    const out = ldJson([faqLd([['</script><b>?', 'a']])]);
+    expect(out).not.toContain('</script>');
+    expect(JSON.parse(out)['@graph'][0].mainEntity[0].name).toBe('</script><b>?');
+  });
+  it('breadcrumbs use absolute canonical URLs', () => {
+    const b = breadcrumbLd(
+      [
+        { name: 'Home', path: '/' },
+        { name: 'Pricing', path: '/pricing' },
+      ],
+      'https://x.dev',
+    );
+    expect((b.itemListElement as { item: string }[]).map((i) => i.item)).toEqual([
+      'https://x.dev',
+      'https://x.dev/pricing',
+    ]);
+  });
+});
+
+describe('text files', () => {
+  it('security.txt has a contact and an expiry one year out', () => {
+    const t = securityTxt(new Date('2026-01-01T00:00:00Z'), 'https://x.dev');
+    expect(t).toMatch(/^Contact: mailto:\S+@\S+$/m);
+    expect(t).toContain('Expires: 2027-01-01T00:00:00Z');
+    expect(t).toContain('Canonical: https://x.dev/.well-known/security.txt');
+  });
+  it('llms.txt starts with the product name and a summary', () => {
+    const t = llmsTxt('https://x.dev');
+    expect(t.startsWith('# DdotsMail\n\n> ')).toBe(true);
+    expect(t).toContain('https://x.dev/docs/quickstart.html');
   });
 });

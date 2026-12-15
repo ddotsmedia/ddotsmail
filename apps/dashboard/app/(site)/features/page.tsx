@@ -1,12 +1,16 @@
 import type { Metadata } from 'next';
+import { pageMetadata } from '../../../lib/seo';
 import { SitePage, siteContext } from '../../../components/site-chrome';
 import s from '../../landing.module.css';
 
-export const metadata: Metadata = {
-  title: 'Features · DdotsMail',
+export const metadata: Metadata = pageMetadata({
+  path: '/features',
+  title: 'Features: transactional email API, SMTP, templates and webhooks',
   description:
     'REST API, SMTP relay, verified domains, templates, logs, webhooks, suppressions, teams and audit logs.',
-};
+});
+// Static HTML, cached at the edge for an hour and refreshed in the background.
+export const revalidate = 3600;
 
 type Group = { title: string; items: { tag: string; title: string; body: string }[] };
 
@@ -133,10 +137,11 @@ const groups: Group[] = [
   },
 ];
 
-export default async function Features() {
-  const { links } = await siteContext();
+export default function Features() {
+  const { links } = siteContext();
   return (
     <SitePage
+      path="/features"
       eyebrow="Features"
       title="Everything you need to send transactional email."
       lede="One account gives you the API, SMTP, domains, templates, logs and webhooks. No add-ons to unlock."

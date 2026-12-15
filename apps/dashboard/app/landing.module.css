@@ -1,7 +1,7 @@
 .page {
   --ink: #0f1115;
   --ink-2: #3a3f4b;
-  --muted: #6b7180;
+  --muted: #5f6573; /* 5.3:1 on --paper, clears WCAG AA for small text */
   --paper: #f7f5ef;
   --card: #ffffff;
   --line: #e3e0d6;
@@ -657,4 +657,25 @@
   .page * {
     transition: none !important;
   }
+}
+
+/* Accessibility: visible focus ring in the accent colour, and a skip link for keyboard users. */
+.page :focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+.skip {
+  position: absolute;
+  left: 1rem;
+  top: -100px;
+  z-index: 100;
+  padding: 0.6rem 1rem;
+  background: var(--ink);
+  color: var(--paper) !important;
+  border-radius: 6px;
+  text-decoration: none;
+}
+.skip:focus {
+  top: 0.75rem;
 }
