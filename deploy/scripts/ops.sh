@@ -64,6 +64,20 @@ put_new() {
   fi
   install -m 644 "$2" "$1"; echo "wrote $1"
 }
+# Our own ddotmail-root-* files may be updated (the previous copy is kept in a .bak next to a temp dir and restored if the test fails).
+put_ours() {
+  if [ -e "$1" ] && cmp -s "$1" "$2"; then echo "unchanged: $1"; return 0; fi
+  if [ -e "$1" ]; then cp -p "$1" "$1.prev"; echo "updating $1"; else echo "new $1"; fi
+  install -m 644 "$2" "$1"
+}
+reload_or_restore() {
+  if nginx -t 2>&1; then nginx -s reload && sleep 2 && echo "nginx reloaded"; else
+    echo "nginx -t failed: restoring" >&2
+    if [ -e "$1.prev" ]; then mv "$1.prev" "$1"; else rm -f "$1"; fi
+    nginx -t 2>&1 || true; exit 1
+  fi
+  rm -f "$1.prev"
+}
 reload_or_revert() {
   if nginx -t 2>&1; then nginx -s reload && sleep 2 && echo "nginx reloaded"; else
     echo "nginx -t failed: removing the new files" >&2; rm -f "$@"; nginx -t 2>&1 || true; exit 1; fi
@@ -299,9 +313,11 @@ nginx-root)
   # The bare domain, www and admin names: temporary redirect (302) to the app, with their own certificate.
   # Only names that resolve to this host are served. Other sites' status codes are recorded before and after.
   need_env; d="$(nginx_dir)"; dom="$(domain)"; tmp="$(mktemp -d)"; names=()
+  appip="$(getent ahostsv4 "app.$dom" | awk 'NR==1{print $1}')"
   for h in "$dom" "www.$dom" "admin.$dom"; do
     ip="$(getent ahostsv4 "$h" | awk 'NR==1{print $1}')"
-    if [ -n "$ip" ] && ip -o -4 addr | grep -q " $ip/"; then names+=("$h"); else echo "skipping $h (resolves to ${ip:-nothing}, not this host)"; fi
+    # Same address as app.<domain> (which is this host) or an address on this machine.
+    if [ -n "$ip" ] && { [ "$ip" = "$appip" ] || ip -o -4 addr | grep -q " $ip/"; }; then names+=("$h"); echo "$h: points at this host"; else echo "skipping $h (does not point at this host: same-as-app=$([ "$ip" = "$appip" ] && echo yes || echo no), resolved=$([ -n "$ip" ] && echo yes || echo nothing))"; fi
   done
   [ "${#names[@]}" -gt 0 ] || { echo "none of the names point at this host" >&2; exit 1; }
   sn="${names[*]}"; mkdir -p "$acme_root"
@@ -314,13 +330,13 @@ server {
     location / { return 302 https://app.$dom/; }
 }
 ROOTHTTP
-  put_new "$d/ddotmail-root-http.conf" "$tmp/ddotmail-root-http.conf"
-  reload_or_revert "$d/ddotmail-root-http.conf"
+  put_ours "$d/ddotmail-root-http.conf" "$tmp/ddotmail-root-http.conf"
+  reload_or_restore "$d/ddotmail-root-http.conf"
   mail_flag=--register-unsafely-without-email
   [ -d /etc/letsencrypt/accounts ] && mail_flag=
   args=(); for h in "${names[@]}"; do args+=(-d "$h"); done
   # shellcheck disable=SC2086
-  certbot certonly --webroot -w "$acme_root" --non-interactive --agree-tos $mail_flag --cert-name ddotmail-root "${args[@]}"
+  certbot certonly --webroot -w "$acme_root" --non-interactive --agree-tos $mail_flag --expand --cert-name ddotmail-root "${args[@]}"
   cat > "$tmp/ddotmail-root-ssl.conf" <<ROOTSSL
 server {
     listen 443 ssl http2;
@@ -331,8 +347,8 @@ server {
     location / { return 302 https://app.$dom/; }
 }
 ROOTSSL
-  put_new "$d/ddotmail-root-ssl.conf" "$tmp/ddotmail-root-ssl.conf"
-  reload_or_revert "$d/ddotmail-root-ssl.conf"
+  put_ours "$d/ddotmail-root-ssl.conf" "$tmp/ddotmail-root-ssl.conf"
+  reload_or_restore "$d/ddotmail-root-ssl.conf"
   for h in "${names[@]}"; do
     printf '%s http=%s https=%s\n' "$h" \
       "$(curl -s -o /dev/null -m 5 -w '%{http_code} -> %{redirect_url}' -H "Host: $h" http://127.0.0.1/ || echo down)" \
