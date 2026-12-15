@@ -1,0 +1,1 @@
+CREATE INDEX "email_recipients_org_created_idx" ON "email_recipients" USING btree ("organization_id","created_at");

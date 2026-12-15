@@ -141,4 +141,52 @@ describe('row level security', () => {
     const rows = await t.admin.select().from(projects);
     expect(rows).toHaveLength(2);
   });
+  it('tenants cannot change suspension or warm-up columns', async () => {
+    for (const set of [
+      { status: 'suspended' },
+      { warmupExempt: true },
+      { suspensionReason: 'x' },
+    ]) {
+      expect(
+        await pgFail(
+          withTenant(t.app, { orgId: A.org }, (tx) =>
+            tx.update(organizations).set(set).where(eq(organizations.id, A.org)),
+          ),
+        ),
+      ).toMatch(/platform may change|permission denied/);
+    }
+    await withTenant(t.app, { orgId: A.org }, (tx) =>
+      tx.update(organizations).set({ name: 'renamed' }).where(eq(organizations.id, A.org)),
+    );
+  });
+
+  it('billing tables are read-only to tenants and abuse flags are invisible', async () => {
+    expect(
+      await pgFail(
+        withTenant(t.app, { orgId: A.org }, (tx) =>
+          tx.insert(schema.invoices).values({
+            organizationId: A.org,
+            number: 'X-1',
+            status: 'paid',
+            amountMinor: 1,
+            currency: 'USD',
+            periodStart: new Date(),
+            periodEnd: new Date(),
+          } as never),
+        ),
+      ),
+    ).toMatch(/permission denied/);
+    expect(
+      await pgFail(
+        withTenant(t.app, { orgId: A.org }, (tx) =>
+          tx.update(schema.plans).set({ includedEmails: 1e9 }),
+        ),
+      ),
+    ).toMatch(/permission denied/);
+    expect(
+      await pgFail(
+        withTenant(t.app, { orgId: A.org }, (tx) => tx.select().from(schema.abuseFlags)),
+      ),
+    ).toMatch(/permission denied/);
+  });
 });

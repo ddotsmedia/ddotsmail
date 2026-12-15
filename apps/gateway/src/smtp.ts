@@ -3,7 +3,9 @@ import { SMTPServer, type SMTPServerOptions } from 'smtp-server';
 import { schema, withTenant, eq, type Db } from '@ddotmail/db';
 import {
   authenticateSmtp,
+  AccountSuspendedError,
   DomainNotVerifiedError,
+  QuotaExceededError,
   fromDomain,
   IdempotencyConflictError,
   InvalidEnvironmentError,
@@ -215,6 +217,9 @@ function mapError(e: unknown): Error {
   if (e instanceof MimeRejected) return reject(e.smtpCode, e.enhanced, e.message);
   if (e instanceof DomainNotVerifiedError)
     return reject(550, '5.7.1', 'Sender domain is not verified for this credential');
+  if (e instanceof QuotaExceededError)
+    return reject(452, '4.5.3', 'Sending limit reached, try again later');
+  if (e instanceof AccountSuspendedError) return reject(554, '5.7.1', 'Account suspended');
   if (e instanceof IdempotencyConflictError) return reject(554, '5.6.0', e.message);
   if (e instanceof InvalidEnvironmentError)
     return reject(535, '5.7.8', 'Credential is no longer valid');

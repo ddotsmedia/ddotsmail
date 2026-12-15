@@ -4,6 +4,7 @@ import {
   boolean,
   customType,
   date,
+  doublePrecision,
   foreignKey,
   index,
   inet,
@@ -131,6 +132,11 @@ export const organizations = pgTable(
     status: text('status').notNull().default('active'),
     billingEmail: text('billing_email'),
     region: text('region').notNull().default('default'),
+    /** Set by abuse controls (admin role only; a trigger blocks tenant writes). */
+    suspendedAt: timestamp('suspended_at', { withTimezone: true }),
+    suspensionReason: text('suspension_reason'),
+    /** Skips new-account warm-up caps (platform admin decision). */
+    warmupExempt: boolean('warmup_exempt').notNull().default(false),
     deletedAt: timestamp('deleted_at', { withTimezone: true }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
@@ -281,6 +287,8 @@ export const auditLogs = pgTable(
 /** Tables protected by org-id RLS (organizations is special-cased by id). */
 export const TENANT_TABLES = [
   'usage_records',
+  'subscriptions',
+  'invoices',
   'templates',
   'template_versions',
   'smtp_credentials',
@@ -452,6 +460,7 @@ export const emailRecipients = pgTable(
     }).onDelete('cascade'),
     unique('email_recipients_org_id_uq').on(t.organizationId, t.id),
     index('email_recipients_message_idx').on(t.messageId),
+    index('email_recipients_org_created_idx').on(t.organizationId, t.createdAt),
     index('email_recipients_org_address_idx').on(t.organizationId, t.address),
   ],
 );
@@ -756,3 +765,102 @@ export const RECIPIENT_STATES = [
   'failed',
   'deferred',
 ] as const;
+
+/* ---------- Billing and abuse (M12) ---------- */
+
+/** Global catalogue. Read by everyone, written by the admin role only. */
+export const plans = pgTable(
+  'plans',
+  {
+    id: id(),
+    code: text('code').notNull(),
+    name: text('name').notNull(),
+    monthlyPriceMinor: bigint('monthly_price_minor', { mode: 'number' }).notNull().default(0),
+    currency: text('currency').notNull().default('USD'),
+    includedEmails: bigint('included_emails', { mode: 'number' }).notNull(),
+    /** daily_emails: hard cap per UTC day (optional). */
+    limits: jsonb('limits')
+      .$type<{ daily_emails?: number }>()
+      .notNull()
+      .default(sql`'{}'::jsonb`),
+    active: boolean('active').notNull().default(true),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex('plans_code_uq').on(t.code)],
+);
+
+/** Card data is never stored; only the provider's ids. Written by the admin role (billing webhooks). */
+export const subscriptions = pgTable(
+  'subscriptions',
+  {
+    id: id(),
+    organizationId: uuid('organization_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    planId: uuid('plan_id')
+      .notNull()
+      .references(() => plans.id),
+    status: text('status').notNull(),
+    providerCustomerId: text('provider_customer_id'),
+    providerSubscriptionId: text('provider_subscription_id'),
+    currentPeriodStart: timestamp('current_period_start', { withTimezone: true }).notNull(),
+    currentPeriodEnd: timestamp('current_period_end', { withTimezone: true }).notNull(),
+    cancelAt: timestamp('cancel_at', { withTimezone: true }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    uniqueIndex('subscriptions_one_active_uq')
+      .on(t.organizationId)
+      .where(sql`${t.status} in ('active','trialing','past_due')`),
+  ],
+);
+
+/** Append-only after issue (the admin role may only change status). */
+export const invoices = pgTable(
+  'invoices',
+  {
+    id: id(),
+    organizationId: uuid('organization_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    subscriptionId: uuid('subscription_id').references(() => subscriptions.id),
+    number: text('number').notNull(),
+    period: text('period').notNull(),
+    amountMinor: bigint('amount_minor', { mode: 'number' }).notNull(),
+    currency: text('currency').notNull(),
+    status: text('status').notNull(),
+    providerInvoiceId: text('provider_invoice_id'),
+    issuedAt: timestamp('issued_at', { withTimezone: true }).notNull().defaultNow(),
+    pdfRef: text('pdf_ref'),
+  },
+  (t) => [
+    uniqueIndex('invoices_number_uq').on(t.number),
+    index('invoices_org_idx').on(t.organizationId, t.issuedAt),
+  ],
+);
+
+/** Review queue for abuse signals. Platform admins only: the app role has no access. */
+export const abuseFlags = pgTable(
+  'abuse_flags',
+  {
+    id: id(),
+    organizationId: uuid('organization_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    kind: text('kind').notNull(),
+    level: text('level').notNull(),
+    value: doublePrecision('value').notNull(),
+    windowDays: integer('window_days').notNull(),
+    sample: bigint('sample', { mode: 'number' }).notNull(),
+    state: text('state').notNull().default('open'),
+    details: jsonb('details')
+      .$type<Record<string, unknown>>()
+      .notNull()
+      .default(sql`'{}'::jsonb`),
+    createdAt: createdAt(),
+    resolvedAt: timestamp('resolved_at', { withTimezone: true }),
+    resolvedBy: uuid('resolved_by'),
+  },
+  (t) => [index('abuse_flags_state_idx').on(t.state, t.createdAt)],
+);
