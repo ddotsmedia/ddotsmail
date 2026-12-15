@@ -36,6 +36,7 @@ export type TestAppOptions = {
   /** Extra controllers (used to plant a deliberately leaky route in the isolation meta-test). */
   extraControllers?: Type[];
   signupEnabled?: boolean;
+  resendWebhookSecret?: string;
 };
 
 export async function createTestApp(opts: TestAppOptions = {}): Promise<TestApp> {
@@ -60,13 +61,16 @@ export async function createTestApp(opts: TestAppOptions = {}): Promise<TestApp>
           trustedOrigins: ['http://localhost:4501'],
           production: false,
           signupEnabled: opts.signupEnabled,
+          resendWebhookSecret: opts.resendWebhookSecret,
           webhookResolver: async () => [{ address: '93.184.216.34', family: 4 as const }],
         },
         opts.extraControllers,
       ),
     ],
   }).compile();
-  const app = mod.createNestApplication<NestFastifyApplication>(new FastifyAdapter());
+  const app = mod.createNestApplication<NestFastifyApplication>(new FastifyAdapter(), {
+    rawBody: true,
+  });
   applySecurity(app.getHttpAdapter().getInstance());
   await app.init();
   await app.getHttpAdapter().getInstance().ready();

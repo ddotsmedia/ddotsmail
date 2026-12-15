@@ -20,8 +20,10 @@ async function bootstrap() {
       trustedOrigins: [env.DASHBOARD_PUBLIC_URL],
       production,
       signupEnabled: signupEnabled(env),
+      resendWebhookSecret: env.RESEND_WEBHOOK_SECRET,
     }),
     new FastifyAdapter(),
+    { rawBody: true },
   );
   applySecurity(app.getHttpAdapter().getInstance());
   app.enableShutdownHooks();

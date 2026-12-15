@@ -5,3 +5,5 @@ export type WebhookOpts = {
   allowHttp: boolean;
   resolve?: import('@ddotmail/engine').Resolver;
 };
+export const INBOUND_SECRETS = Symbol('INBOUND_SECRETS');
+export type InboundSecrets = { resend?: string };

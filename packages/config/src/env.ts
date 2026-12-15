@@ -24,6 +24,8 @@ export const envSchema = z.object({
     .url()
     .default(`postgres://ddotmail_admin:ddotmail_admin@127.0.0.1:${PORTS.postgres}/ddotmail`),
   RESEND_API_KEY: z.string().min(1).optional(),
+  /** Svix signing secret of the Resend webhook; the inbound endpoint is disabled when unset. */
+  RESEND_WEBHOOK_SECRET: z.string().min(1).optional(),
   REDIS_URL: z.string().url().default(`redis://127.0.0.1:${PORTS.redis}`),
   SMTP_DEV_HOST: z.string().default('127.0.0.1'),
   SMTP_DEV_PORT: port(PORTS.mailpitSmtp),

@@ -6,8 +6,9 @@ import { createHmac } from 'node:crypto';
 import { AuditController } from './audit/audit.controller.js';
 import { KeysController } from './keys/keys.controller.js';
 import { WhoamiController } from './keys/whoami.controller.js';
-import { KEY_PEPPER, WEBHOOK_OPTS } from './keys/tokens.js';
+import { KEY_PEPPER, WEBHOOK_OPTS, INBOUND_SECRETS } from './keys/tokens.js';
 import { WebhooksController } from './webhooks/webhooks.controller.js';
+import { InboundWebhooksController } from './webhooks/inbound.controller.js';
 import { SuppressionsController } from './webhooks/suppressions.controller.js';
 import { APP_FILTER } from '@nestjs/core';
 import { ProblemFilter } from './access/problem.filter.js';
@@ -32,6 +33,7 @@ export class AppModule {
         EmailsController,
         WebhooksController,
         SuppressionsController,
+        InboundWebhooksController,
         ...extraControllers,
       ],
       providers: [
@@ -51,6 +53,7 @@ export class AppModule {
             resolve: auth.webhookResolver,
           },
         },
+        { provide: INBOUND_SECRETS, useValue: { resend: auth.resendWebhookSecret } },
         RouteRegistry,
       ],
     };
