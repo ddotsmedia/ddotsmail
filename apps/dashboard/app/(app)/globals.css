@@ -64,3 +64,57 @@ th {
   text-align: left;
   padding: 0.25rem 0.75rem 0.25rem 0;
 }
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  border-bottom: 1px solid #e2e5ea;
+  padding-bottom: 0.5rem;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+th,
+td {
+  text-align: left;
+  padding: 0.4rem 0.5rem 0.4rem 0;
+  border-bottom: 1px solid #eef0f3;
+}
+.meter {
+  margin: 0.75rem 0;
+}
+.bar {
+  height: 8px;
+  background: #eef0f3;
+  border-radius: 4px;
+  overflow: hidden;
+  margin-top: 0.35rem;
+}
+.bar span {
+  display: block;
+  height: 100%;
+  background: #2d5bff;
+}
+.bar span.hot {
+  background: #d64545;
+}
+.chart {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 120px;
+  margin: 0.5rem 0 1rem;
+}
+.chart div {
+  flex: 1;
+  height: 100%;
+  display: flex;
+  align-items: flex-end;
+}
+.chart span {
+  display: block;
+  width: 100%;
+  background: #2d5bff;
+  border-radius: 2px 2px 0 0;
+}

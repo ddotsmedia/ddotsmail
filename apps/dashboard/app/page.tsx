@@ -1,6 +1,5 @@
 import type { Metadata } from 'next';
-import { cookies, headers } from 'next/headers';
-import { siteLinks } from '../lib/site';
+import { SiteFooter, SiteHeader, siteContext } from '../components/site-chrome';
 import s from './landing.module.css';
 
 export const metadata: Metadata = {
@@ -43,43 +42,11 @@ const features = [
 ];
 
 export default async function Landing() {
-  const links = siteLinks((await headers()).get('host'), process.env.BASE_DOMAIN);
-  const signedIn = (await cookies()).getAll().some((c) => c.name.endsWith('session_token'));
-  const year = new Date().getFullYear();
+  const { links, signedIn } = await siteContext();
 
   return (
     <div className={s.page}>
-      <header className={s.header}>
-        <div className={s.wrap}>
-          <a href="/" className={s.brand} aria-label="DdotsMail home">
-            <span className={s.mark} aria-hidden="true">
-              @
-            </span>
-            DdotsMail
-          </a>
-          <nav className={s.links} aria-label="Main">
-            <a href="#features">Features</a>
-            <a href="#pricing">Pricing</a>
-            <a href={links.docs}>Docs</a>
-          </nav>
-          <div className={s.actions}>
-            {signedIn ? (
-              <a className={s.btnPrimary} href="/orgs">
-                Open dashboard
-              </a>
-            ) : (
-              <>
-                <a className={s.btnGhost} href="/sign-in">
-                  Sign in
-                </a>
-                <a className={s.btnPrimary} href="/sign-in?mode=sign-up">
-                  Create account
-                </a>
-              </>
-            )}
-          </div>
-        </div>
-      </header>
+      <SiteHeader links={links} signedIn={signedIn} />
 
       <main>
         <section className={s.hero}>
@@ -239,6 +206,9 @@ export default async function Landing() {
                 </a>
               </article>
             </div>
+            <p className={s.note}>
+              <a href="/pricing">Compare plans and read the pricing FAQ</a>
+            </p>
           </div>
         </section>
 
@@ -258,33 +228,7 @@ export default async function Landing() {
         </section>
       </main>
 
-      <footer className={s.footer}>
-        <div className={`${s.wrap} ${s.footGrid}`}>
-          <div>
-            <a href="/" className={s.brand}>
-              <span className={s.mark} aria-hidden="true">
-                @
-              </span>
-              DdotsMail
-            </a>
-            <p>Email API and SMTP relay, built and run by Ddotsmedia.</p>
-          </div>
-          <div>
-            <h4>Product</h4>
-            <a href="#features">Features</a>
-            <a href="#pricing">Pricing</a>
-            <a href="/sign-in">Sign in</a>
-          </div>
-          <div>
-            <h4>Developers</h4>
-            <a href={links.docs}>Documentation</a>
-            <a href={`${links.docs}/quickstart.html`}>Quickstart</a>
-            <a href={`${links.docs}/smtp.html`}>SMTP</a>
-            <a href={`${links.docs}/webhooks.html`}>Webhooks</a>
-          </div>
-        </div>
-        <div className={`${s.wrap} ${s.legal}`}>© {year} Ddotsmedia. All rights reserved.</div>
-      </footer>
+      <SiteFooter links={links} />
     </div>
   );
 }
