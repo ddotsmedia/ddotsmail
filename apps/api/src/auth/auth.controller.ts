@@ -1,9 +1,11 @@
 import { All, Controller, Inject, Req, Res } from '@nestjs/common';
 import type { FastifyReply, FastifyRequest } from 'fastify';
+import { Public } from '../access/access.js';
 import { AUTH } from './tokens.js';
 import type { Auth } from './auth.js';
 
 /** Forwards /auth/* to Better Auth's fetch-style handler. */
+@Public()
 @Controller('auth')
 export class AuthController {
   constructor(@Inject(AUTH) private readonly auth: Auth) {}
