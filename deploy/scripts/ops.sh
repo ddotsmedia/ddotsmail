@@ -2,7 +2,7 @@
 # Server-side operations behind the GitHub Actions workflows. Only touches the `ddotmail` compose project, files named
 # ddotmail-* and certbot lineages ddotmail-*. It never cleans up images, never removes volumes, never overwrites an
 # existing .env or another site's file, and never prints a secret (an Actions log of a public repository is public).
-# Usage: ops.sh status | netcheck | sites | logs <service> | install <tag> | nginx-http | certs | nginx-ssl | nginx-root | use-root | smtp-open | smtp-close
+# Usage: ops.sh status | netcheck | sites | logs <service> | install <tag> | nginx-http | certs | nginx-ssl | nginx-root | use-root | diag | smtp-open | smtp-close
 set -euo pipefail
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$root"
@@ -395,6 +395,33 @@ use-root)
   for i in 1 2 3 4 5 6 7 8; do sleep 5; code="$(curl -s -o /dev/null -m 4 -w '%{http_code}' http://127.0.0.1:4501/healthz || true)"; [ "$code" = 200 ] && break; done
   echo "api healthz: $code"
   [ "$code" = 200 ] || { echo "api did not become healthy: restore the newest deploy/.env.bak-* if needed" >&2; exit 1; }
+  ;;
+
+diag)
+  # Read-only: why would a DdotMail name end up on another site? Prints only routing-related directives of other sites
+  # (names, listen, default_server, return, map, ssl_certificate paths), never whole files.
+  dom="$(domain)"; conf="$(nginx -T 2>/dev/null || true)"; vip="$(getent ahostsv4 "app.$dom" | awk 'NR==1{print $1}')"
+  echo "== nginx version"; nginx -v 2>&1
+  echo "== files that mention abh.best (routing directives only)"
+  awk '/^# configuration file /{f=$4} /abh\.best/{hit[f]=1} {l[NR]=$0; fl[NR]=f} END{for(i=1;i<=NR;i++) if(hit[fl[i]] && l[i] ~ /^[[:space:]]*(server_name|listen|return|rewrite|ssl_certificate|add_header|server[[:space:]]*\{|map|if )/) print fl[i] ": " l[i]}' <<<"$conf" | sed 's/[[:space:]]\+/ /g' | head -60
+  echo "== every default_server, wildcard, regex or catch-all server_name (file: directive)"
+  awk '/^# configuration file /{f=$4} /(default_server|server_name[[:space:]]+(_|\*|~|\.)|server_name[[:space:]]+"")/{gsub(/[[:space:]]+/," "); print f ": " $0}' <<<"$conf" | head -40
+  echo "== http-level map / return"
+  awk '/^# configuration file /{f=$4} /^[[:space:]]*(map |geo )/{gsub(/[[:space:]]+/," "); print f ": " $0}' <<<"$conf" | head -10
+  echo "== every server block that names $dom (file: server_name / listen)"
+  awk -v d="$dom" '/^# configuration file /{f=$4} $0 ~ d && /server_name/{gsub(/[[:space:]]+/," "); print f ": " $0}' <<<"$conf" | head -20
+  echo "== direct tests against this host ($vip) with SNI: status, Location, certificate subject"
+  for h in "$dom" "www.$dom" "app.$dom" "admin.$dom" "api.$dom" "docs.$dom"; do
+    printf '%s\n  http : %s\n' "$h" "$(curl -s -o /dev/null -m 6 --resolve "$h:80:$vip" -w '%{http_code} -> %{redirect_url}' "http://$h/" || echo down)"
+    printf '  https: %s\n' "$(curl -sk -o /dev/null -m 6 --resolve "$h:443:$vip" -w '%{http_code} -> %{redirect_url}' "https://$h/" || echo down)"
+    printf '  cert : %s\n' "$(echo | timeout 6 openssl s_client -connect "$vip:443" -servername "$h" 2>/dev/null | openssl x509 -noout -subject -enddate 2>/dev/null | tr '\n' ' ')"
+  done
+  echo "== where the names point (this host's resolver, then 1.1.1.1 and 8.8.8.8 if dig exists)"
+  for h in "$dom" "www.$dom" "app.$dom" "admin.$dom"; do
+    printf '%s local=%s' "$h" "$(getent ahostsv4 "$h" | awk 'NR==1{print $1}')"
+    if command -v dig >/dev/null; then printf ' 1.1.1.1=%s 8.8.8.8=%s' "$(dig +short +time=3 +tries=1 @1.1.1.1 "$h" A | tr '\n' ',')" "$(dig +short +time=3 +tries=1 @8.8.8.8 "$h" A | tr '\n' ',')"; fi
+    echo
+  done
   ;;
 
 smtp-open)
