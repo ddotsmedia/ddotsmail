@@ -14,12 +14,14 @@ export type ProviderSendRequest = {
   idempotencyKey: string;
 };
 
-export type ProviderResult =
+/** `provider` is set by a router to name the adapter that actually produced the result. */
+export type ProviderResult = (
   | { outcome: 'ok'; providerMessageId: string }
   /** Retry later with backoff (rate limit, 5xx, network, timeout). */
   | { outcome: 'transient'; code: string; retryAfterMs?: number; httpStatus?: number }
   /** Never retry (bad request, auth failure, rejected recipient). */
-  | { outcome: 'permanent'; code: string; httpStatus?: number };
+  | { outcome: 'permanent'; code: string; httpStatus?: number }
+) & { provider?: string };
 
 export interface ProviderAdapter {
   readonly name: string;

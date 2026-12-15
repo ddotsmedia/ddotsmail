@@ -59,3 +59,9 @@ Versions: latest stable; TS 7 / NestJS 12 fall back to TS 6 / NestJS 11 only if 
 - T9.3 sonnet: done. Message logs API (cursor list, recipient timeline with attempts), dashboard page, Playwright flow extended.
 - T9.4 sonnet: done. deploy/observability alerts.yml and Grafana dashboard; CI test validates metric and label names.
 - M9 COMPLETE. docs/security/m9-review.md (L35-L38).
+- T10.1 sonnet: done. Shared contract suite already covered Resend; now runs against all adapters.
+- T10.2 sonnet: done. SES v2 adapter with in-house SigV4 (AWS test vector passes).
+- T10.3 sonnet: done. SMTP relay adapter (STARTTLS required, deterministic Message-ID).
+- T10.4 sonnet: done. SendGrid adapter.
+- T10.5 sonnet: done. ProviderRouter (definite-reject failover only, per-provider circuits), attempt log names real provider, findPossibleDuplicates, outage simulation tests, worker wiring and env.
+- M10 COMPLETE. docs/security/m10-review.md (L39-L43).

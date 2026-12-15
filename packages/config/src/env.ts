@@ -30,6 +30,20 @@ export const envSchema = z.object({
     .url()
     .default(`postgres://ddotmail_admin:ddotmail_admin@127.0.0.1:${PORTS.postgres}/ddotmail`),
   RESEND_API_KEY: z.string().min(1).optional(),
+  SENDGRID_API_KEY: z.string().min(1).optional(),
+  SES_REGION: z.string().min(1).optional(),
+  SES_ACCESS_KEY_ID: z.string().min(1).optional(),
+  SES_SECRET_ACCESS_KEY: z.string().min(1).optional(),
+  SES_SESSION_TOKEN: z.string().min(1).optional(),
+  SES_CONFIGURATION_SET: z.string().min(1).optional(),
+  /** Generic SMTP relay used as a sending provider (not the submission gateway). */
+  SMTP_RELAY_HOST: z.string().min(1).optional(),
+  SMTP_RELAY_PORT: z.coerce.number().int().min(1).max(65535).default(587),
+  SMTP_RELAY_USER: z.string().min(1).optional(),
+  SMTP_RELAY_PASS: z.string().min(1).optional(),
+  SMTP_RELAY_SECURE: z.enum(['true', 'false']).default('false'),
+  /** Comma-separated priority order of configured providers: resend, ses, sendgrid, smtp. */
+  PROVIDER_ORDER: z.string().default('resend,ses,sendgrid,smtp'),
   /** Svix signing secret of the Resend webhook; the inbound endpoint is disabled when unset. */
   RESEND_WEBHOOK_SECRET: z.string().min(1).optional(),
   /** Bearer token for GET /metrics on the API; the endpoint is disabled (404) when unset. */
