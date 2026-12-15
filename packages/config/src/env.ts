@@ -68,8 +68,17 @@ export function signupEnabled(env: Pick<Env, 'NODE_ENV' | 'SIGNUP_ENABLED'>): bo
   return env.SIGNUP_ENABLED ? env.SIGNUP_ENABLED === 'true' : env.NODE_ENV !== 'production';
 }
 
+/** A blank value (`KEY=` in an env file, as compose passes it) means "not set", the same as leaving the key out. */
+function withoutBlanks(
+  source: Record<string, string | undefined>,
+): Record<string, string | undefined> {
+  return Object.fromEntries(
+    Object.entries(source).filter(([, v]) => v !== undefined && v.trim() !== ''),
+  );
+}
+
 export function parseEnv(source: Record<string, string | undefined> = process.env): Env {
-  const result = envSchema.safeParse(source);
+  const result = envSchema.safeParse(withoutBlanks(source));
   if (!result.success) {
     const issues = result.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ');
     throw new Error(`Invalid environment: ${issues}`);
