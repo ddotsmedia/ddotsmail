@@ -92,7 +92,11 @@ services:
       # Used only by platform-admin routes (/v1/admin/*), behind the admin guard with 2FA.
       DATABASE_ADMIN_URL: postgres://ddotmail_admin:${DB_ADMIN_PASSWORD:?}@postgres:5432/ddotmail
       REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
+      # Account emails are DKIM-signed with the platform key created by `ops.sh dkim-init`.
+      DKIM_KEY_DIR: /run/ddotmail/dkim
     ports: ['127.0.0.1:4501:4500']
+    volumes:
+      - /opt/ddotmail/dkim:/run/ddotmail/dkim:ro
     depends_on:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }
@@ -123,7 +127,11 @@ services:
       DATABASE_URL: postgres://ddotmail_app:${DB_APP_PASSWORD:?}@postgres:5432/ddotmail
       DATABASE_ADMIN_URL: postgres://ddotmail_admin:${DB_ADMIN_PASSWORD:?}@postgres:5432/ddotmail
       REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
-    ports: ['127.0.0.1:4503:4503']
+      DKIM_KEY_DIR: /run/ddotmail/dkim
+    # 4506 is the receive-only bounce listener; public port 25 only through compose.bounce-public.yml.
+    ports: ['127.0.0.1:4503:4503', '127.0.0.1:4506:4506']
+    volumes:
+      - /opt/ddotmail/dkim:/run/ddotmail/dkim:ro
     depends_on:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }

@@ -76,9 +76,11 @@ export class FakeProvider implements ProviderAdapter {
   script: ProviderResult[] = [];
   default: ProviderResult | 'ok' = 'ok';
   delayMs = 0;
+  last?: ProviderSendRequest;
 
   async send(req: ProviderSendRequest): Promise<ProviderResult> {
     this.calls++;
+    this.last = req;
     if (this.delayMs) await new Promise((r) => setTimeout(r, this.delayMs));
     const next = this.script.shift() ?? this.default;
     if (this.acceptThenTimeout > 0 && next === 'ok') {

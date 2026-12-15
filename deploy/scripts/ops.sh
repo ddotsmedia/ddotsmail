@@ -2,7 +2,7 @@
 # Server-side operations behind the GitHub Actions workflows. Only touches the `ddotmail` compose project, files named
 # ddotmail-* and certbot lineages ddotmail-*. It never cleans up images, never removes volumes, never overwrites an
 # existing .env or another site's file, and never prints a secret (an Actions log of a public repository is public).
-# Usage: ops.sh status | netcheck | sites | logs <service> | install <tag> | nginx-http | certs | nginx-ssl | nginx-root | use-root | diag | verify-first | smtp-open | smtp-close
+# Usage: ops.sh status | netcheck | sites | logs <service> | install <tag> | nginx-http | certs | nginx-ssl | nginx-root | use-root | diag | mailcheck | dkim-init | bounce-open | bounce-close | verify-first | smtp-open | smtp-close
 set -euo pipefail
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$root"
@@ -184,7 +184,7 @@ DB_APP_PASSWORD=$(r)
 DB_ADMIN_PASSWORD=$(r)
 REDIS_PASSWORD=$(r)
 SMTP_CERT_DIR=/etc/ddotmail-smtp-certs
-PROVIDER_ORDER=resend,ses,sendgrid,smtp
+PROVIDER_ORDER=direct,resend,ses,sendgrid,smtp
 RESEND_API_KEY=
 RESEND_WEBHOOK_SECRET=
 SENDGRID_API_KEY=
@@ -459,6 +459,69 @@ diag)
     if command -v dig >/dev/null; then printf ' 1.1.1.1=%s 8.8.8.8=%s' "$(dig +short +time=3 +tries=1 @1.1.1.1 "$h" A | tr '\n' ',')" "$(dig +short +time=3 +tries=1 @8.8.8.8 "$h" A | tr '\n' ',')"; fi
     echo
   done
+  ;;
+
+mailcheck)
+  # Read-only: can this host deliver mail directly? Outbound port 25 to big receivers, reverse DNS, blocklists, and
+  # whether anything already listens on 25. Opens nothing, changes nothing, sends no mail (connects, reads the banner, QUIT).
+  ip4="$(ip -4 route get 1.1.1.1 2>/dev/null | sed -n 's/.* src \([0-9.]*\).*/\1/p' | head -1)"
+  ip6="$(ip -6 route get 2606:4700:4700::1111 2>/dev/null | sed -n 's/.* src \([0-9a-f:]*\).*/\1/p' | head -1)"
+  echo "== host"; echo "hostname -f: $(hostname -f 2>/dev/null || hostname)"; echo "ipv4: ${ip4:-none}"; echo "ipv6: ${ip6:-none}"
+  echo "== reverse DNS (PTR)"
+  for a in $ip4 $ip6; do echo "$a -> $(getent hosts "$a" | awk '{print $2}' | head -1)"; done
+  echo "== outbound SMTP banners (port 25 unless noted; 'blocked' = no TCP connection in 8s)"
+  smtp_banner() {
+    local h="$1" p="$2" out
+    out="$(timeout 10 bash -c "exec 3<>/dev/tcp/$h/$p || exit 9; IFS= read -r -t 8 l <&3; printf '%s' \"\$l\"; printf 'QUIT\r\n' >&3" 2>/dev/null | tr -d '\r' | cut -c1-90)" || true
+    printf '%-40s %s\n' "$h:$p" "${out:-blocked}"
+  }
+  for h in gmail-smtp-in.l.google.com alt1.gmail-smtp-in.l.google.com outlook-com.olc.protection.outlook.com mta5.am0.yahoodns.net mx1.mail.icloud.com; do smtp_banner "$h" 25; done
+  smtp_banner smtp.gmail.com 587
+  echo "== something already listening on port 25 here? (process names only)"
+  ss -ltnpH 'sport = :25' 2>/dev/null | sed -n 's/.*users:(("\([^"]*\)".*/\1/p' | sort -u | sed 's/^/listener: /' || true
+  ss -ltnH 'sport = :25' 2>/dev/null | grep -q . || echo "nothing listens on 25"
+  echo "== ufw rules for 25"; ufw status 2>/dev/null | grep -E '^25(/| )' || echo "no ufw rule for 25"
+  echo "== blocklists (this host's resolver; Spamhaus answers 127.255.255.x when it refuses the resolver)"
+  if [ -n "$ip4" ]; then
+    rev="$(awk -F. '{print $4"."$3"."$2"."$1}' <<<"$ip4")"
+    for z in zen.spamhaus.org bl.spamcop.net b.barracudacentral.org psbl.surriel.com bl.mailspike.net dnsbl-1.uceprotect.net dnsbl-2.uceprotect.net ix.dnsbl.manitu.net all.s5h.net; do
+      printf '%-26s %s\n' "$z" "$(getent ahostsv4 "$rev.$z" | awk 'NR==1{print "LISTED " $1}' || true)"
+    done | sed 's/ $/ clean/'
+  fi
+  ;;
+
+dkim-init)
+  # Creates the platform domain's DKIM key once (never replaced), readable by the containers' node user only, and prints
+  # the public TXT record to publish. The private key never leaves this host.
+  dom="$(domain)"; dir=/opt/ddotmail/dkim; key="$dir/$dom.pem"
+  install -d -m 750 -o root -g 1000 "$dir"
+  if [ -f "$key" ]; then echo "key exists: $key (left untouched)"; else
+    ( umask 077; openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out "$key.tmp" 2>/dev/null ) && mv "$key.tmp" "$key"
+    echo "key created: $key"
+  fi
+  chown root:1000 "$key"; chmod 640 "$key"
+  sel="$(val PLATFORM_DKIM_SELECTOR)"; sel="${sel:-ddotmail}"
+  echo "== publish this TXT record"
+  printf '%s._domainkey.%s TXT "v=DKIM1; k=rsa; p=%s"\n' "$sel" "$dom" "$(openssl pkey -in "$key" -pubout -outform DER 2>/dev/null | base64 -w0)"
+  ;;
+
+bounce-open)
+  # Opens inbound port 25 for the receive-only bounce listener (one UFW rule, then the worker with the public override).
+  need_env
+  if ss -ltnH 'sport = :25' 2>/dev/null | grep -q . && ! docker port ddotmail-worker 4506 2>/dev/null | grep -q ':25$'; then
+    echo "refused: something else already listens on port 25 on this host" >&2; ss -ltnpH 'sport = :25' | sed -n 's/.*users:(("\([^"]*\)".*/listener: \1/p' >&2; exit 1
+  fi
+  ufw allow 25/tcp comment 'ddotmail bounces'
+  docker compose -p ddotmail --env-file deploy/.env -f deploy/compose.prod.yml -f deploy/compose.bounce-public.yml up -d worker
+  sleep 5
+  docker ps --filter name=ddotmail-worker --format '{{.Names}}\t{{.Status}}\t{{.Ports}}'
+  ;;
+
+bounce-close)
+  need_env
+  C up -d worker
+  ufw delete allow 25/tcp || true
+  docker ps --filter name=ddotmail-worker --format '{{.Names}}\t{{.Status}}\t{{.Ports}}'
   ;;
 
 smtp-open)

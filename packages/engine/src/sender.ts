@@ -5,9 +5,9 @@ import {
   type EmailEventType,
   type RecipientState,
 } from '@ddotmail/shared';
-import type { ProviderAdapter, ProviderResult } from '@ddotmail/providers';
+import type { ProviderAdapter, ProviderResult, RecipientResult } from '@ddotmail/providers';
 import type { CircuitBreaker } from './breaker.js';
-import { fanOutEvents, type FanOutEvent } from './events.js';
+import { applyEvent, fanOutEvents, type FanOutEvent } from './events.js';
 import { findSuppressed } from './suppress.js';
 
 /** Thrown by fault hooks to simulate the process dying at that exact point (nothing after it runs). */
@@ -194,6 +194,9 @@ export async function processMessage(d: SenderDeps, messageId: string): Promise<
     headers: msg.headers as Record<string, string>,
     tags: msg.tags as { name: string; value: string }[],
     idempotencyKey: `msg-${messageId}`,
+    organizationId: msg.organizationId,
+    messageId,
+    recipientIds: Object.fromEntries(claimed.map((c) => [c.address.toLowerCase(), c.id])),
   });
   await d.fault?.('after_provider', messageId);
 
@@ -214,29 +217,45 @@ async function finish(
 ): Promise<ProcessOutcome> {
   const random = d.random ?? Math.random;
   const vProvider = (v as { provider?: string }).provider;
-  let outcome: ProcessOutcome = 'sent';
+  const seen = new Set<ProcessOutcome>();
   const fan: FanOutEvent[] = [];
+  const delivered: string[] = [];
   await d.db.transaction(async (tx) => {
     for (const c of claimed) {
+      let outcome: ProcessOutcome = 'sent';
+      // Providers that report per recipient (direct delivery) override the overall verdict.
+      const rv: Verdict | RecipientResult =
+        v.outcome === 'circuit_open' ? v : (v.perRecipient?.[c.address.toLowerCase()] ?? v);
       let next: RecipientState;
       let event: EmailEventType | null = null;
       let nextAttemptAt: Date | null = null;
       let eventKey = '';
       let reason: string | undefined;
       let attemptCount = c.attemptCount;
+      let extra: Record<string, unknown> = {};
+      let hardBounce = false;
 
-      if (v.outcome === 'ok') {
+      if (rv.outcome === 'ok') {
         next = transition('sending', 'provider_ok')!;
         event = 'sent';
         eventKey = `sent:${c.id}`;
         outcome = 'sent';
-      } else if (v.outcome === 'permanent') {
+        if ('delivered' in rv && rv.delivered) delivered.push(c.id);
+      } else if (rv.outcome === 'permanent') {
         next = transition('sending', 'permanent_failure')!;
         event = 'failed';
         eventKey = `failed:${c.id}`;
-        reason = v.code;
+        reason = rv.code;
         outcome = 'failed';
-      } else if (v.outcome === 'circuit_open') {
+        // The receiving server said the mailbox or domain does not exist: a synchronous hard bounce.
+        if ('hardBounce' in rv && rv.hardBounce) {
+          hardBounce = true;
+          extra = {
+            bounce_type: 'permanent',
+            ...('smtpStatus' in rv && rv.smtpStatus ? { smtp_status: rv.smtpStatus } : {}),
+          };
+        }
+      } else if (rv.outcome === 'circuit_open') {
         // Not the provider's fault and not an attempt: give the attempt back and wait for the breaker.
         next = transition('sending', 'transient_failure')!;
         nextAttemptAt = new Date(at.getTime() + d.breaker.cooldownMs);
@@ -246,7 +265,7 @@ async function finish(
         const dec = decideRetry(
           c.attemptCount,
           at.getTime() - c.firstAttemptAt.getTime(),
-          v.retryAfterMs,
+          rv.retryAfterMs,
           random,
         );
         if (dec.retry) {
@@ -254,13 +273,13 @@ async function finish(
           nextAttemptAt = new Date(at.getTime() + dec.delayMs);
           event = 'deferred';
           eventKey = `deferred:${c.id}:${c.attemptCount}`;
-          reason = v.code;
+          reason = rv.code;
           outcome = 'deferred';
         } else {
           next = transition('sending', 'give_up')!;
           event = 'failed';
           eventKey = `failed:${c.id}`;
-          reason = `${v.code}:${dec.reason}`;
+          reason = `${rv.code}:${dec.reason}`;
           outcome = 'failed';
         }
       }
@@ -273,7 +292,7 @@ async function finish(
           state: next,
           nextAttemptAt,
           attemptCount,
-          providerMessageId: v.outcome === 'ok' ? v.providerMessageId : undefined,
+          providerMessageId: rv.outcome === 'ok' ? rv.providerMessageId : undefined,
         })
         .where(and(eq(r.id, c.id), eq(r.state, 'sending')))
         .returning({ id: r.id });
@@ -282,10 +301,10 @@ async function finish(
         .set({
           finishedAt: at,
           ...(vProvider ? { provider: vProvider } : {}),
-          outcome: v.outcome,
-          httpStatus: 'httpStatus' in v ? v.httpStatus : undefined,
-          providerErrorCode: 'code' in v ? v.code : undefined,
-          providerMessageId: v.outcome === 'ok' ? v.providerMessageId : undefined,
+          outcome: rv.outcome,
+          httpStatus: 'httpStatus' in rv ? rv.httpStatus : undefined,
+          providerErrorCode: 'code' in rv ? rv.code : undefined,
+          providerMessageId: rv.outcome === 'ok' ? rv.providerMessageId : undefined,
         })
         .where(
           and(
@@ -305,12 +324,25 @@ async function finish(
             type: event,
             source: 'internal',
             provider: vProvider ?? d.provider.name,
-            payload: reason ? { reason } : {},
+            payload: { ...(reason ? { reason } : {}), ...extra },
             dedupeKey: eventKey,
             occurredAt: at,
           })
           .onConflictDoNothing()
           .returning({ id: schema.emailEvents.id });
+        if (ins[0] && hardBounce) {
+          await tx
+            .insert(schema.suppressions)
+            .values({
+              organizationId: msg.organizationId,
+              projectId: null,
+              address: c.address.toLowerCase(),
+              reason: 'hard_bounce',
+              stream: 'all',
+              sourceEventId: ins[0].id,
+            })
+            .onConflictDoNothing();
+        }
         if (ins[0]) {
           fan.push({
             eventId: ins[0].id,
@@ -324,15 +356,27 @@ async function finish(
               recipientId: c.id,
               address: c.address,
             },
-            payload: reason ? { reason } : {},
+            payload: { ...(reason ? { reason } : {}), ...extra },
           });
         }
       }
+      seen.add(outcome);
     }
     await fanOutEvents(tx, fan);
+    // Direct delivery: the recipient's own server accepted the message, which is what "delivered" means.
+    for (const id of delivered)
+      await applyEvent(tx, msg.organizationId, id, {
+        type: 'delivered',
+        source: 'internal',
+        provider: vProvider ?? d.provider.name,
+        dedupeKey: `delivered:${id}`,
+        occurredAt: at,
+      });
     await rollup(tx, msg.organizationId, msg.id);
   });
-  return outcome;
+  for (const o of ['deferred', 'circuit_open', 'sent', 'failed'] as const)
+    if (seen.has(o)) return o;
+  return 'sent';
 }
 
 /** Message status follows its recipients. */

@@ -142,7 +142,7 @@ describe('worker runtime', () => {
 describe('provider selection', () => {
   it('uses the simulator only outside production and requires a key in production', () => {
     expect(chooseProvider({ production: false })).toBe(devSimulator);
-    expect(() => chooseProvider({ production: true })).toThrow(/At least one provider/);
+    expect(() => chooseProvider({ production: true })).toThrow(/No sending provider/);
     expect(chooseProvider({ production: true, resendApiKey: 're_x' }).name).toBe('resend');
   });
   it('returns the single adapter, or a router in the configured order when several are set', () => {
