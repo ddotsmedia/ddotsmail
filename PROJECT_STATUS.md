@@ -54,3 +54,8 @@ Versions: latest stable; TS 7 / NestJS 12 fall back to TS 6 / NestJS 11 only if 
 - T8.2 sonnet: done. Customer templates = closed {{name}} grammar (packages/shared, property-tested); packages/templates = first-party React Email (invite, verify_email) with snapshots. Not yet wired into auth mail (L31).
 - T8.3 sonnet: done. Dashboard templates page (create, sandboxed iframe preview, publish); Playwright flow extended and passing locally.
 - M8 COMPLETE. docs/security/m8-review.md (L31-L34).
+- T9.1 sonnet: done. usage_records, idempotent rollup (sandbox excluded), usage API (org and key), worker loop.
+- T9.2 sonnet: done. packages/observability (redaction, Prometheus metrics), bearer-gated /metrics on api, worker, gateway; SMTP counters. No OTel traces (L35).
+- T9.3 sonnet: done. Message logs API (cursor list, recipient timeline with attempts), dashboard page, Playwright flow extended.
+- T9.4 sonnet: done. deploy/observability alerts.yml and Grafana dashboard; CI test validates metric and label names.
+- M9 COMPLETE. docs/security/m9-review.md (L35-L38).
