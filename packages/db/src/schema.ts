@@ -279,6 +279,9 @@ export const auditLogs = pgTable(
 
 /** Tables protected by org-id RLS (organizations is special-cased by id). */
 export const TENANT_TABLES = [
+  'suppressions',
+  'webhook_endpoints',
+  'webhook_deliveries',
   'provider_attempts',
   'idempotency_keys',
   'email_messages',
@@ -472,6 +475,91 @@ export const providerAttempts = pgTable(
       name: 'provider_attempts_org_recipient_fk',
     }).onDelete('cascade'),
     unique('provider_attempts_recipient_attempt_uq').on(t.recipientId, t.attemptNo),
+  ],
+);
+
+export const suppressions = pgTable(
+  'suppressions',
+  {
+    id: id(),
+    organizationId: uuid('organization_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    /** null = organization-wide */
+    projectId: uuid('project_id'),
+    address: text('address').notNull(),
+    reason: text('reason').notNull(),
+    stream: text('stream').notNull().default('all'),
+    sourceEventId: uuid('source_event_id'),
+    createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
+    expiresAt: timestamp('expires_at', { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index('suppressions_lookup_idx').on(t.organizationId, t.address),
+    uniqueIndex('suppressions_scope_uq').on(
+      t.organizationId,
+      sql`coalesce(${t.projectId}, '00000000-0000-0000-0000-000000000000'::uuid)`,
+      t.stream,
+      t.address,
+    ),
+  ],
+);
+
+export const webhookEndpoints = pgTable(
+  'webhook_endpoints',
+  {
+    id: id(),
+    organizationId: uuid('organization_id').notNull(),
+    projectId: uuid('project_id').notNull(),
+    environmentId: uuid('environment_id').notNull(),
+    url: text('url').notNull(),
+    /** AES-256-GCM sealed signing secret (never returned after creation). */
+    secretEnc: text('secret_enc').notNull(),
+    events: text('events').array().notNull(),
+    status: text('status').notNull().default('active'),
+    consecutiveFailures: integer('consecutive_failures').notNull().default(0),
+    disabledReason: text('disabled_reason'),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.organizationId, t.environmentId],
+      foreignColumns: [environments.organizationId, environments.id],
+      name: 'webhook_endpoints_org_env_fk',
+    }).onDelete('cascade'),
+    unique('webhook_endpoints_org_id_uq').on(t.organizationId, t.id),
+    index('webhook_endpoints_env_idx').on(t.environmentId, t.status),
+  ],
+);
+
+export const webhookDeliveries = pgTable(
+  'webhook_deliveries',
+  {
+    id: id(),
+    organizationId: uuid('organization_id').notNull(),
+    endpointId: uuid('endpoint_id').notNull(),
+    eventId: uuid('event_id').notNull(),
+    eventType: text('event_type').notNull(),
+    payload: jsonb('payload').notNull(),
+    state: text('state').notNull().default('pending'),
+    attemptCount: integer('attempt_count').notNull().default(0),
+    nextAttemptAt: timestamp('next_attempt_at', { withTimezone: true }).notNull().defaultNow(),
+    lastStatus: integer('last_status'),
+    lastError: text('last_error'),
+    deliveredAt: timestamp('delivered_at', { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.organizationId, t.endpointId],
+      foreignColumns: [webhookEndpoints.organizationId, webhookEndpoints.id],
+      name: 'webhook_deliveries_org_endpoint_fk',
+    }).onDelete('cascade'),
+    unique('webhook_deliveries_endpoint_event_uq').on(t.endpointId, t.eventId),
+    index('webhook_deliveries_due_idx')
+      .on(t.nextAttemptAt)
+      .where(sql`state = 'pending'`),
   ],
 );
 

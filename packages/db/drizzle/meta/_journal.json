@@ -57,6 +57,20 @@
       "when": 1797321594840,
       "tag": "0007_attempts_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797322341663,
+      "tag": "0008_fluffy_cyclops",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797322342428,
+      "tag": "0009_events_hooks_rls",
+      "breakpoints": true
     }
   ]
 }
