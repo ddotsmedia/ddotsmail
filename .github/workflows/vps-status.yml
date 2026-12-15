@@ -1,9 +1,16 @@
 name: vps-status
 
 # Read-only report for DdotMail on the VPS: disk, containers, ports, health, nginx files, certificates, DNS.
+# Choose `netcheck` to also test container networking and list the host firewall rules that mention our subnet.
 # Manual only. Output never contains secrets.
 on:
   workflow_dispatch:
+    inputs:
+      report:
+        type: choice
+        required: false
+        default: status
+        options: [status, netcheck]
 
 permissions:
   contents: read
@@ -16,7 +23,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/vps
         with:
-          command: status
+          command: ${{ inputs.report || 'status' }}
           host: ${{ secrets.VPS_HOST }}
           user: ${{ secrets.VPS_USER }}
           key: ${{ secrets.VPS_SSH_KEY }}
