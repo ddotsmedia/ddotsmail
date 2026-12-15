@@ -1,5 +1,13 @@
-import { Module } from '@nestjs/common';
-import { HealthController } from './health.controller.js';
+import { Module, type DynamicModule } from '@nestjs/common';
+import { HealthModule } from './health.module.js';
+import { AuthModule, type AuthModuleOptions } from './auth/auth.module.js';
 
-@Module({ controllers: [HealthController] })
-export class AppModule {}
+@Module({})
+export class AppModule {
+  static register(auth: AuthModuleOptions): DynamicModule {
+    return {
+      module: AppModule,
+      imports: [HealthModule, AuthModule.register(auth)],
+    };
+  }
+}

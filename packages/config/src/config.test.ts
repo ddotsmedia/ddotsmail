@@ -22,6 +22,16 @@ describe('parseEnv', () => {
   });
 });
 
+describe('AUTH_SECRET', () => {
+  it('is required in production and length-checked', () => {
+    expect(() => parseEnv({ NODE_ENV: 'production', BASE_DOMAIN: 'ddotsmail.com' })).toThrow(
+      /AUTH_SECRET/,
+    );
+    expect(() => parseEnv({ AUTH_SECRET: 'short' })).toThrow(/AUTH_SECRET/);
+    expect(parseEnv({ AUTH_SECRET: 'x'.repeat(32) }).AUTH_SECRET).toHaveLength(32);
+  });
+});
+
 describe('PORTS', () => {
   it('are unique and inside the reserved range', () => {
     const values = Object.values(PORTS);
