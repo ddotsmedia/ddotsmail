@@ -1,0 +1,28 @@
+name: vps-account
+
+# Bootstrap helper while no sending provider is configured: marks the very first account's email as verified, but only
+# while exactly one account exists (it refuses otherwise). The output masks the address. Manual only.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  verify-first:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/vps
+        with:
+          command: verify-first
+          host: ${{ secrets.VPS_HOST }}
+          user: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          known_hosts: ${{ secrets.VPS_KNOWN_HOSTS }}

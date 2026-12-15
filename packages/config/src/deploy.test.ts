@@ -177,7 +177,7 @@ describe('image size discipline', () => {
     expect(read('RUNBOOK.md')).toContain('command=\\"/opt/ddotmail/deploy-entry.sh\\"');
   });
   it('every VPS workflow is manual only, uses the forced-command action and the verbs match the entry script', () => {
-    const names = ['deploy', 'vps-install', 'vps-status', 'vps-logs', 'vps-web', 'vps-smtp'];
+    const names = ['deploy', 'vps-install', 'vps-status', 'vps-logs', 'vps-web', 'vps-smtp', 'vps-account'];
     for (const n of names) {
       const wf = parse(rootRead(`.github/workflows/${n}.yml`)) as { on: Record<string, unknown> };
       expect(Object.keys(wf.on)).toEqual(['workflow_dispatch']);

@@ -397,6 +397,20 @@ use-root)
   [ "$code" = 200 ] || { echo "api did not become healthy: restore the newest deploy/.env.bak-* if needed" >&2; exit 1; }
   ;;
 
+verify-first)
+  # Bootstrap only: while no sending provider exists, lets the very first account finish sign-up. It marks that account's
+  # email as verified ONLY when exactly one account exists in the whole database. With two or more accounts it refuses.
+  need_env
+  pg() { docker exec -e PGPASSWORD="$(val DB_OWNER_PASSWORD)" ddotmail-postgres psql -U ddotmail_owner -d ddotmail -tA -v ON_ERROR_STOP=1 "$@"; }
+  n="$(pg -c 'select count(*) from users')"
+  echo "accounts in the database: $n"
+  [ "$n" = 1 ] || { echo "refused: this step only works while exactly one account exists" >&2; exit 1; }
+  if [ "$(pg -c 'select email_verified from users')" = t ]; then echo "the account is already verified"; exit 0; fi
+  pg -c "update users set email_verified = true, updated_at = now() where (select count(*) from users) = 1" >/dev/null
+  mask="$(pg -c "select left(split_part(email,'@',1),1) || '***@' || left(split_part(email,'@',2),1) || '***' from users")"
+  echo "verified the only account: $mask"
+  ;;
+
 smtp-open)
   need_env; certdir="$(val SMTP_CERT_DIR)"
   { [ -f "$certdir/fullchain.pem" ] && [ -f "$certdir/privkey.pem" ]; } || { echo "smtp certificate missing: run certs first" >&2; exit 1; }
