@@ -54,7 +54,23 @@ test('sign up, verify, sign in, create org + project, issue and revoke an API ke
   await page.getByRole('button', { name: 'Revoke' }).click();
   await expect(page.getByRole('cell', { name: 'revoked' })).toBeVisible();
 
+  // Message logs: send via the sandbox environment and read the timeline.
+  await page.getByRole('link', { name: 'Environments' }).click();
+  await page.getByRole('link', { name: 'development' }).click();
+  await page.getByPlaceholder('Name', { exact: true }).fill('dev-key');
+  await page.getByRole('button', { name: 'Create key' }).click();
+  const devKey = (await page.getByTestId('new-key').textContent()) ?? '';
+  const sent = await page.request.post('/api/v1/emails', {
+    headers: { authorization: `Bearer ${devKey}` },
+    data: { from: 'a@acme.dev', to: ['b@example.com'], subject: 'Logged mail', text: 'hi' },
+  });
+  expect(sent.ok()).toBeTruthy();
+  await page.getByRole('link', { name: 'Message logs' }).click();
+  await page.getByRole('button', { name: 'Timeline' }).click();
+  await expect(page.getByTestId('timeline')).toContainText('b@example.com');
+
   // Templates: create, preview in a sandboxed frame, publish.
+  await page.getByRole('link', { name: 'Environment', exact: false }).first().click();
   await page.getByRole('link', { name: 'Environments' }).click();
   await page.getByRole('link', { name: 'Templates' }).click();
   await page.getByPlaceholder('name', { exact: true }).fill('welcome');

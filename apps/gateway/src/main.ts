@@ -2,13 +2,15 @@ import { readFileSync } from 'node:fs';
 import { DEV_AUTH_SECRET, DEV_HOST, parseEnv } from '@ddotmail/config';
 import { createDb, createPool } from '@ddotmail/db';
 import { smtpPepper } from '@ddotmail/engine';
+import { createMetrics, logLine } from '@ddotmail/observability';
 import { buildApp } from './app.js';
 import { createSmtpServer } from './smtp.js';
 
 const env = parseEnv();
 const production = env.NODE_ENV === 'production';
 const host = production ? '0.0.0.0' : DEV_HOST;
-const app = buildApp();
+const metrics = createMetrics();
+const app = buildApp({ metrics, metricsToken: env.METRICS_TOKEN });
 app.listen({ port: env.GATEWAY_PORT, host }).catch((err) => {
   console.error(err);
   process.exit(1);
@@ -26,8 +28,14 @@ if (!env.SMTP_TLS_KEY_FILE || !env.SMTP_TLS_CERT_FILE) {
     cert: readFileSync(env.SMTP_TLS_CERT_FILE),
   };
   const pepper = smtpPepper(env.AUTH_SECRET ?? DEV_AUTH_SECRET);
-  const log = (event: string, fields: Record<string, unknown>) =>
-    console.log(JSON.stringify({ event, ...fields }));
+  const log = (event: string, fields: Record<string, unknown>) => {
+    if (event === 'smtp.accepted') metrics.smtpSessions.inc({ result: 'accepted' });
+    else if (event === 'smtp.auth.failed') {
+      metrics.smtpAuthFailures.inc();
+      metrics.smtpSessions.inc({ result: 'auth_failed' });
+    } else if (event === 'smtp.auth.throttled') metrics.smtpSessions.inc({ result: 'throttled' });
+    console.log(logLine(event, fields));
+  };
   const submission = createSmtpServer({
     db,
     pepper,

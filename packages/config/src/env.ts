@@ -32,6 +32,8 @@ export const envSchema = z.object({
   RESEND_API_KEY: z.string().min(1).optional(),
   /** Svix signing secret of the Resend webhook; the inbound endpoint is disabled when unset. */
   RESEND_WEBHOOK_SECRET: z.string().min(1).optional(),
+  /** Bearer token for GET /metrics on the API; the endpoint is disabled (404) when unset. */
+  METRICS_TOKEN: z.string().min(16).optional(),
   REDIS_URL: z.string().url().default(`redis://127.0.0.1:${PORTS.redis}`),
   SMTP_DEV_HOST: z.string().default('127.0.0.1'),
   SMTP_DEV_PORT: port(PORTS.mailpitSmtp),

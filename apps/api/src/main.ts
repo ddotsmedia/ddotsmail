@@ -5,6 +5,8 @@ import { DEV_AUTH_SECRET, DEV_HOST, parseEnv, signupEnabled } from '@ddotmail/co
 import { createDb, createPool } from '@ddotmail/db';
 import { AppModule } from './app.module.js';
 import { logMailer } from './auth/mailer.js';
+import { createMetrics } from '@ddotmail/observability';
+import { applyMetrics } from './metrics.js';
 import { applySecurity } from './security.js';
 
 async function bootstrap() {
@@ -27,6 +29,7 @@ async function bootstrap() {
     { rawBody: true },
   );
   applySecurity(app.getHttpAdapter().getInstance());
+  applyMetrics(app.getHttpAdapter().getInstance(), createMetrics(), env.METRICS_TOKEN);
   app.enableShutdownHooks();
   await app.listen(env.API_PORT, production ? '0.0.0.0' : DEV_HOST);
 }

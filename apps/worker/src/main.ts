@@ -1,4 +1,5 @@
 import { DEV_AUTH_SECRET, DEV_HOST, parseEnv } from '@ddotmail/config';
+import { createMetrics, refreshDbMetrics } from '@ddotmail/observability';
 import { createHealthServer } from './server.js';
 import { startWorker } from './runtime.js';
 
@@ -11,7 +12,16 @@ const running = await startWorker({
   resendApiKey: env.RESEND_API_KEY,
   authSecret: env.AUTH_SECRET ?? DEV_AUTH_SECRET,
 });
-const server = createHealthServer(() => running.ready());
+const metrics = createMetrics();
+const server = createHealthServer(
+  () => running.ready(),
+  async () => {
+    await refreshDbMetrics(metrics, running.db).catch((e: Error) =>
+      console.error('[worker] metrics refresh failed:', e.message),
+    );
+    return { contentType: metrics.registry.contentType, body: await metrics.registry.metrics() };
+  },
+);
 server.listen(env.WORKER_PORT, production ? '0.0.0.0' : DEV_HOST);
 
 let stopping = false;

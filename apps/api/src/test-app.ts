@@ -41,6 +41,8 @@ export type TestAppOptions = {
   extraControllers?: Type[];
   signupEnabled?: boolean;
   resendWebhookSecret?: string;
+  /** Hook to register extra Fastify plugins before the app starts (metrics tests). */
+  beforeInit?: (fastify: import('fastify').FastifyInstance) => void;
 };
 
 export async function createTestApp(opts: TestAppOptions = {}): Promise<TestApp> {
@@ -79,6 +81,7 @@ export async function createTestApp(opts: TestAppOptions = {}): Promise<TestApp>
     rawBody: true,
   });
   applySecurity(app.getHttpAdapter().getInstance());
+  opts.beforeInit?.(app.getHttpAdapter().getInstance());
   await app.init();
   await app.getHttpAdapter().getInstance().ready();
   const cookieOf = (h: Record<string, unknown>) =>

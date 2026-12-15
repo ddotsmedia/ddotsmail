@@ -137,6 +137,11 @@ export default function EnvironmentPage({
       <p>
         <a href={`/orgs/${orgId}/projects/${projectId}`}>&larr; Environments</a>
       </p>
+      <p>
+        <a href={`/orgs/${orgId}/projects/${projectId}/environments/${environmentId}/messages`}>
+          Message logs
+        </a>
+      </p>
       <h1>API keys</h1>
       {keys.error && <p className="error">{keys.error}</p>}
       {token && (
