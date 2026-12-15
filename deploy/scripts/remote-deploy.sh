@@ -26,6 +26,14 @@ C() { docker compose -p ddotmail --env-file deploy/.env "${files[@]}" "$@"; }
 services=(api worker dashboard docs)
 docker inspect ddotmail-gateway >/dev/null 2>&1 && services+=(gateway)
 
+# In production the worker refuses to start without a sending provider, so it only runs once one is configured.
+val() { sed -n "s/^$1=//p" deploy/.env | head -1; }
+if [ -z "$(val RESEND_API_KEY)$(val SENDGRID_API_KEY)$(val SES_ACCESS_KEY_ID)$(val SMTP_RELAY_HOST)" ]; then
+  echo "no sending provider configured yet: the worker stays stopped (the API still accepts and queues mail)"
+  kept=(); for s in "${services[@]}"; do [ "$s" = worker ] || kept+=("$s"); done; services=("${kept[@]}")
+  NO_WORKER=1
+fi
+
 health() {
   for i in $(seq 1 30); do
     if curl -fsS http://127.0.0.1:4501/healthz >/dev/null 2>&1 \
@@ -52,6 +60,7 @@ if docker inspect ddotmail-postgres >/dev/null 2>&1; then
 fi
 
 C up -d "${services[@]}"
+[ -z "${NO_WORKER:-}" ] || C stop worker >/dev/null 2>&1 || true
 
 if health; then
   tmp="$(mktemp deploy/.env.XXXXXX)"

@@ -54,4 +54,19 @@ describe('PORTS', () => {
       expect(p).toBeLessThanOrEqual(PORT_RANGE.max);
     }
   });
+
+  it('treats blank values like unset keys (compose passes KEY= for empty entries)', () => {
+    const env = parseEnv({
+      NODE_ENV: 'production',
+      BASE_DOMAIN: 'example.com',
+      AUTH_SECRET: 'x'.repeat(32),
+      RESEND_API_KEY: '',
+      SENDGRID_API_KEY: '  ',
+      SES_REGION: '',
+      SMTP_RELAY_HOST: '',
+    });
+    expect(env.RESEND_API_KEY).toBeUndefined();
+    expect(env.SENDGRID_API_KEY).toBeUndefined();
+    expect(env.SES_REGION).toBeUndefined();
+  });
 });
