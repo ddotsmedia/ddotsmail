@@ -34,6 +34,9 @@ services:
     mem_limit: 1g
     cpus: 1.0
     pids_limit: 200
+    # The official image starts as root and drops to postgres with gosu. On this host the entrypoint exec fails
+    # under no-new-privileges, so it is switched off for the two data services only (the app containers keep it).
+    security_opt: []
     cap_drop: []
     cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
 
@@ -61,8 +64,9 @@ services:
     mem_limit: 256m
     cpus: 0.5
     pids_limit: 100
+    security_opt: []
     cap_drop: []
-    cap_add: [SETGID, SETUID]
+    cap_add: [CHOWN, SETGID, SETUID]
 
   # One-shot: applies pending migrations as the owner role. Run it by hand (see the runbook), not on `up`.
   migrate:
