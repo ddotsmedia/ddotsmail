@@ -1,0 +1,27 @@
+name: vps-logs
+
+# Read-only: container state and the last 40 log lines of one DdotMail service, with secrets masked. Manual only.
+on:
+  workflow_dispatch:
+    inputs:
+      service:
+        type: choice
+        required: true
+        options: [postgres, redis, api, worker, gateway, dashboard, docs]
+
+permissions:
+  contents: read
+
+jobs:
+  logs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/vps
+        with:
+          command: logs ${{ inputs.service }}
+          host: ${{ secrets.VPS_HOST }}
+          user: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          known_hosts: ${{ secrets.VPS_KNOWN_HOSTS }}
