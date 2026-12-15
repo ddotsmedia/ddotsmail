@@ -1,0 +1,59 @@
+name: deploy
+
+# Manual only. Never runs on push, pull request or schedule.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Published image tag to deploy, for example v0.1.0'
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: production # add required reviewers on this environment for an extra approval click
+    timeout-minutes: 20
+    steps:
+      - name: Check the tag
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          [[ "$TAG" =~ ^v[0-9][0-9A-Za-z._-]{0,40}$ ]] || { echo "tag must look like v0.1.0"; exit 1; }
+      - name: Check the images exist (anonymous pull access)
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          for n in server dashboard docs; do
+            t=$(curl -fsS "https://ghcr.io/token?scope=repository:${{ github.repository_owner }}/ddotmail-$n:pull" | sed -n 's/.*"token":"\([^"]*\)".*/\1/p')
+            curl -fsS -o /dev/null -H "Authorization: Bearer $t" \
+              -H "Accept: application/vnd.oci.image.index.v1+json, application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json" \
+              "https://ghcr.io/v2/${{ github.repository_owner }}/ddotmail-$n/manifests/$TAG" || { echo "image ddotmail-$n:$TAG not found"; exit 1; }
+          done
+      - name: Deploy over SSH (forced command, health check, automatic rollback)
+        env:
+          TAG: ${{ inputs.tag }}
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+        run: |
+          for v in VPS_HOST VPS_USER VPS_SSH_KEY VPS_KNOWN_HOSTS; do
+            [ -n "${!v}" ] || { echo "secret $v is not set"; exit 1; }
+          done
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$VPS_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
+            -o ServerAliveInterval=15 "$VPS_USER@$VPS_HOST" "deploy $TAG"
+      - name: Remove the key
+        if: always()
+        run: rm -f ~/.ssh/deploy_key

@@ -150,3 +150,21 @@ The VPS has about 45 GB free and serves 30+ other projects, so DdotMail keeps it
 ## Not verified yet (manual items)
 
 These could not be exercised without Docker Hub access and a real host: image builds of the three Dockerfiles and their real sizes (the pruned server tree was started from a `pnpm deploy` bundle and the API, worker and gateway all answered health checks against a throwaway database), compose health of every service, the migration container path (the same code path was verified against a throwaway database from a `pnpm deploy` bundle), nginx configuration, certificate renewal hooks, SMTP over the public ports with real mail clients, and live provider checks.
+
+## Deploying and updating with GitHub Actions
+
+After the first manual install (sections 3 to 9), later releases can run from the `deploy` workflow: Actions, deploy, Run workflow, enter a tag that the `images` workflow already published. It runs only on that click. The workflow connects with a deploy-only SSH key; the key's forced command (`deploy/scripts/deploy-entry.sh`) can do nothing except `deploy <tag>`. On the VPS the script `remote-deploy.sh` checks the disk, backs up, pulls the three images, runs migrations, starts the services, waits for health and, if they are not healthy, restarts the previous tag. It changes only the `TAG` line of `deploy/.env`, touches only the `ddotmail` project, and never prunes.
+
+One-time setup on the VPS (the owner runs these; each is reversible by deleting the line or file):
+
+```bash
+install -m 755 -o root -g root /opt/ddotmail/repo/deploy/scripts/deploy-entry.sh /opt/ddotmail/deploy-entry.sh
+ssh-keygen -t ed25519 -N '' -C 'ddotmail-github-deploy' -f /root/ddotmail_deploy_key
+echo "command=\"/opt/ddotmail/deploy-entry.sh\",no-pty,no-port-forwarding,no-agent-forwarding,no-X11-forwarding,no-user-rc $(cat /root/ddotmail_deploy_key.pub)" >> /root/.ssh/authorized_keys
+cat /root/ddotmail_deploy_key        # the private key: paste into the GitHub secret VPS_SSH_KEY, then delete the file
+ssh-keyscan -t ed25519 194.164.151.202   # paste the output line into the secret VPS_KNOWN_HOSTS
+```
+
+Rollback: remove the `ddotmail-github-deploy` line from `/root/.ssh/authorized_keys` and delete `/opt/ddotmail/deploy-entry.sh`.
+
+GitHub, repository Settings, Secrets and variables, Actions, new repository secrets: `VPS_HOST` (194.164.151.202), `VPS_USER` (root), `VPS_SSH_KEY` (the private key, including its BEGIN and END lines), `VPS_KNOWN_HOSTS` (the keyscan line). Optional: Settings, Environments, `production`, Required reviewers, for a second approval click before each deploy.
