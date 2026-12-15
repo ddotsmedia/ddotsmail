@@ -1,0 +1,66 @@
+{
+  "title": "DdotMail overview",
+  "uid": "ddotmail-overview",
+  "schemaVersion": 39,
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "API p95 latency",
+      "gridPos": { "x": 0, "y": 0, "w": 12, "h": 8 },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(ddotmail_http_request_duration_seconds_bucket[5m])))"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Outbox lag and oldest due send (s)",
+      "gridPos": { "x": 12, "y": 0, "w": 12, "h": 8 },
+      "targets": [
+        { "expr": "ddotmail_outbox_lag_seconds" },
+        { "expr": "ddotmail_queue_oldest_due_seconds" }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Provider attempts by outcome",
+      "gridPos": { "x": 0, "y": 8, "w": 12, "h": 8 },
+      "targets": [{ "expr": "sum by (outcome) (rate(ddotmail_provider_attempts_total[5m]))" }]
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "Email events by type",
+      "gridPos": { "x": 12, "y": 8, "w": 12, "h": 8 },
+      "targets": [{ "expr": "sum by (type) (rate(ddotmail_email_events_total[5m]))" }]
+    },
+    {
+      "id": 5,
+      "type": "stat",
+      "title": "Recipients pending",
+      "gridPos": { "x": 0, "y": 16, "w": 6, "h": 6 },
+      "targets": [{ "expr": "ddotmail_recipients_pending" }]
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Webhook deliveries by status",
+      "gridPos": { "x": 6, "y": 16, "w": 9, "h": 6 },
+      "targets": [{ "expr": "ddotmail_webhook_deliveries" }]
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "SMTP sessions and auth failures",
+      "gridPos": { "x": 15, "y": 16, "w": 9, "h": 6 },
+      "targets": [
+        { "expr": "sum by (result) (rate(ddotmail_smtp_sessions_total[5m]))" },
+        { "expr": "rate(ddotmail_smtp_auth_failures_total[5m])" }
+      ]
+    }
+  ]
+}

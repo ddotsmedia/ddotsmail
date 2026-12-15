@@ -19,7 +19,13 @@ import { submitEmailSchema, type SubmitEmailInput } from '@ddotmail/shared';
 import { ApiKeyAccess, CurrentPrincipal, type Principal } from '../access/access.js';
 import { ZodPipe } from '../access/zod.pipe.js';
 import { DB } from '../auth/tokens.js';
-import { IdempotencyConflictError, InvalidEnvironmentError, submitEmail } from './engine.js';
+import {
+  DomainNotVerifiedError,
+  IdempotencyConflictError,
+  InvalidEnvironmentError,
+  submitEmail,
+  TemplateRejectedError,
+} from '@ddotmail/engine';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const IDEM_RE = /^[\x21-\x7e]{1,255}$/;
@@ -67,6 +73,15 @@ export class EmailsController {
     } catch (e) {
       if (e instanceof IdempotencyConflictError) {
         throw new HttpException({ error: 'idempotency_conflict', message: e.message }, 422);
+      }
+      if (e instanceof TemplateRejectedError) {
+        throw new HttpException(
+          { error: e.code, message: e.message },
+          e.code === 'template_not_found' ? 404 : 422,
+        );
+      }
+      if (e instanceof DomainNotVerifiedError) {
+        throw new HttpException({ error: 'domain_not_verified', message: e.message }, 403);
       }
       if (e instanceof InvalidEnvironmentError) throw new UnauthorizedException();
       throw e;

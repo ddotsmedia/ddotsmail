@@ -4,6 +4,8 @@ export const PORTS = {
   dashboard: 4501,
   gateway: 4502,
   worker: 4503,
+  smtpSubmission: 4504,
+  smtpTls: 4505,
   postgres: 4510,
   redis: 4511,
   mailpitSmtp: 4512,

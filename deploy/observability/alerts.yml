@@ -1,0 +1,39 @@
+groups:
+  - name: ddotmail
+    rules:
+      - alert: DdotMailOutboxLagHigh
+        expr: ddotmail_outbox_lag_seconds > 60
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: Outbox relay is more than 60s behind
+      - alert: DdotMailQueueStuck
+        expr: ddotmail_queue_oldest_due_seconds > 300
+        for: 5m
+        labels: { severity: critical }
+        annotations:
+          summary: A due send has waited more than 5 minutes
+      - alert: DdotMailProviderErrors
+        expr: sum(rate(ddotmail_provider_attempts_total{outcome!="accepted"}[10m])) / clamp_min(sum(rate(ddotmail_provider_attempts_total[10m])), 0.001) > 0.2
+        for: 10m
+        labels: { severity: critical }
+        annotations:
+          summary: More than 20% of provider attempts are failing
+      - alert: DdotMailWebhookBacklog
+        expr: ddotmail_webhook_deliveries{state="pending"} > 500
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: Webhook delivery backlog is growing
+      - alert: DdotMailSmtpAuthFailures
+        expr: rate(ddotmail_smtp_auth_failures_total[5m]) > 1
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: Sustained SMTP login failures (possible credential stuffing)
+      - alert: DdotMailApiLatencyHigh
+        expr: histogram_quantile(0.95, sum by (le) (rate(ddotmail_http_request_duration_seconds_bucket[5m]))) > 1
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: API p95 latency above 1s

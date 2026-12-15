@@ -14,10 +14,26 @@ export const envSchema = z.object({
   DASHBOARD_PORT: port(PORTS.dashboard),
   GATEWAY_PORT: port(PORTS.gateway),
   WORKER_PORT: port(PORTS.worker),
+  /** STARTTLS submission (587 in production behind the port map). */
+  SMTP_SUBMISSION_PORT: port(PORTS.smtpSubmission),
+  /** Implicit TLS submission (465 in production). */
+  SMTP_TLS_PORT: port(PORTS.smtpTls),
+  SMTP_TLS_KEY_FILE: z.string().min(1).optional(),
+  SMTP_TLS_CERT_FILE: z.string().min(1).optional(),
   DATABASE_URL: z
     .string()
     .url()
     .default(`postgres://ddotmail:ddotmail@127.0.0.1:${PORTS.postgres}/ddotmail`),
+  /** Platform-admin role (BYPASSRLS) used only by the worker's cross-tenant loops. */
+  DATABASE_ADMIN_URL: z
+    .string()
+    .url()
+    .default(`postgres://ddotmail_admin:ddotmail_admin@127.0.0.1:${PORTS.postgres}/ddotmail`),
+  RESEND_API_KEY: z.string().min(1).optional(),
+  /** Svix signing secret of the Resend webhook; the inbound endpoint is disabled when unset. */
+  RESEND_WEBHOOK_SECRET: z.string().min(1).optional(),
+  /** Bearer token for GET /metrics on the API; the endpoint is disabled (404) when unset. */
+  METRICS_TOKEN: z.string().min(16).optional(),
   REDIS_URL: z.string().url().default(`redis://127.0.0.1:${PORTS.redis}`),
   SMTP_DEV_HOST: z.string().default('127.0.0.1'),
   SMTP_DEV_PORT: port(PORTS.mailpitSmtp),

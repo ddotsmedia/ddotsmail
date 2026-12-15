@@ -12,12 +12,46 @@ export type Tenant = {
     environmentId: string;
     keyId: string;
     messageId: string;
+    endpointId: string;
+    suppressionId: string;
+    domainId: string;
+    credentialId: string;
+    templateId: string;
   };
   token: string;
 };
 
 /** Sample bodies for write routes, keyed "METHOD /path". A missing entry fails the suite on purpose. */
 export const SAMPLE_BODIES: Record<string, object> = {
+  'POST /v1/orgs/:orgId/projects/:projectId/templates': {
+    name: 'sample-tpl',
+    subject: 's',
+    text: 't',
+  },
+  'POST /v1/orgs/:orgId/projects/:projectId/templates/:templateId/versions': {
+    subject: 's',
+    text: 't',
+  },
+  'POST /v1/orgs/:orgId/projects/:projectId/templates/:templateId/versions/:version/publish': {},
+  'POST /v1/orgs/:orgId/projects/:projectId/templates/:templateId/versions/:version/render': {
+    variables: { name: 'x' },
+  },
+  'POST /v1/templates': { name: 'sample-key-tpl', subject: 's', text: 't' },
+  'POST /v1/templates/:templateId/versions': { subject: 's', text: 't' },
+  'POST /v1/templates/:templateId/versions/:version/publish': {},
+  'POST /v1/templates/:templateId/versions/:version/render': { variables: { name: 'x' } },
+  'POST /v1/orgs/:orgId/projects/:projectId/environments/:environmentId/smtp-credentials': {
+    name: 'sample',
+  },
+  'POST /v1/orgs/:orgId/projects/:projectId/domains': { name: 'sample-new.example.org' },
+  'POST /v1/orgs/:orgId/projects/:projectId/domains/:domainId/verify': {},
+  'POST /v1/domains/:domainId/verify': {},
+  'POST /v1/domains': { name: 'sample-key.example.org' },
+  'POST /v1/orgs/:orgId/suppressions': { address: 'sample@example.com' },
+  'POST /v1/orgs/:orgId/projects/:projectId/environments/:environmentId/webhooks': {
+    url: 'https://hooks.example.com/sample',
+    events: ['*'],
+  },
   'POST /v1/emails': { from: 'a@iso.dev', to: ['x@example.com'], subject: 's', text: 't' },
   'POST /v1/orgs': { name: 'Iso', slug: 'iso-sample' },
   'POST /v1/orgs/:orgId/projects': { name: 'N', slug: 'n-sample' },
@@ -43,11 +77,12 @@ export async function seedTenant(t: TestApp, label: string): Promise<Tenant> {
     `/v1/orgs/${orgId}/projects/${projectId}/environments/${environmentId}/keys`,
     { name: 'k', scopes: ['emails:send', 'emails:read'] },
   );
+  await t.verifyDomain(orgId, projectId, `${label}.iso.dev`);
   const sent = await t.app.inject({
     method: 'POST',
     url: '/v1/emails',
     payload: {
-      from: 'a@iso.dev',
+      from: `a@${label}.iso.dev`,
       to: [`rcpt@${label}.example.com`],
       subject: `secret-${label}`,
       text: 'x',
@@ -55,16 +90,55 @@ export async function seedTenant(t: TestApp, label: string): Promise<Tenant> {
     headers: { authorization: `Bearer ${key.body.data.token}` },
   });
   const messageId = sent.json().data.id as string;
+  const envBase = `/v1/orgs/${orgId}/projects/${projectId}/environments/${environmentId}`;
+  const endpointId = (
+    await t.req(cookie, 'POST', `${envBase}/webhooks`, {
+      url: `https://hooks.${label}.example.com/in`,
+      events: ['*'],
+    })
+  ).body.data.id as string;
+  const domainId = (
+    await t.req(cookie, 'POST', `/v1/orgs/${orgId}/projects/${projectId}/domains`, {
+      name: `${label}-sample.example.com`,
+    })
+  ).body.data.id as string;
+  const credentialId = (
+    await t.req(cookie, 'POST', `${envBase}/smtp-credentials`, { name: 'smtp' })
+  ).body.data.id as string;
+  const templateId = (
+    await t.req(cookie, 'POST', `/v1/orgs/${orgId}/projects/${projectId}/templates`, {
+      name: `tpl-${label}`,
+      subject: 'Hi {{name}}',
+      text: 'Hello {{name}}',
+      variables: { name: { type: 'string', required: true } },
+    })
+  ).body.data.id as string;
+  const suppressionId = (
+    await t.req(cookie, 'POST', `/v1/orgs/${orgId}/suppressions`, {
+      address: `blocked@${label}.example.com`,
+    })
+  ).body.data.id as string;
   return {
     cookie,
     userId,
-    ids: { orgId, projectId, environmentId, keyId: key.body.data.id, messageId },
+    ids: {
+      orgId,
+      projectId,
+      environmentId,
+      keyId: key.body.data.id,
+      messageId,
+      endpointId,
+      suppressionId,
+      domainId,
+      credentialId,
+      templateId,
+    },
     token: key.body.data.token,
   };
 }
 
 const fill = (path: string, p: Record<string, string>) =>
-  path.replace(/:(\w+)/g, (_, k: string) => p[k] ?? '');
+  path.replace(/:(\w+)/g, (_, k: string) => p[k] ?? (k === 'version' ? '1' : ''));
 
 export type Violation = string;
 
@@ -138,7 +212,7 @@ function safeJson(s: string): unknown {
 
 async function snapshot(t: TestApp, b: Tenant): Promise<Json> {
   const org = b.ids.orgId;
-  const [projects, envs, keys, audit] = await Promise.all([
+  const [projects, envs, keys, audit, hooks, sups, doms, creds, tpls] = await Promise.all([
     t.db.admin.select().from(schema.projects).where(eq(schema.projects.organizationId, org)),
     t.db.admin
       .select()
@@ -152,6 +226,30 @@ async function snapshot(t: TestApp, b: Tenant): Promise<Json> {
       .select({ id: schema.auditLogs.id })
       .from(schema.auditLogs)
       .where(eq(schema.auditLogs.organizationId, org)),
+    t.db.admin
+      .select({ id: schema.webhookEndpoints.id, status: schema.webhookEndpoints.status })
+      .from(schema.webhookEndpoints)
+      .where(eq(schema.webhookEndpoints.organizationId, org)),
+    t.db.admin
+      .select({ id: schema.suppressions.id })
+      .from(schema.suppressions)
+      .where(eq(schema.suppressions.organizationId, org)),
+    t.db.admin
+      .select({ id: schema.domains.id, status: schema.domains.status, d: schema.domains.deletedAt })
+      .from(schema.domains)
+      .where(eq(schema.domains.organizationId, org)),
+    t.db.admin
+      .select({ id: schema.smtpCredentials.id, r: schema.smtpCredentials.revokedAt })
+      .from(schema.smtpCredentials)
+      .where(eq(schema.smtpCredentials.organizationId, org)),
+    t.db.admin
+      .select({
+        id: schema.templates.id,
+        p: schema.templates.publishedVersion,
+        d: schema.templates.deletedAt,
+      })
+      .from(schema.templates)
+      .where(eq(schema.templates.organizationId, org)),
   ]);
-  return { projects, envs, keys, audit };
+  return { projects, envs, keys, audit, hooks, sups, doms, creds, tpls };
 }

@@ -58,9 +58,11 @@ describe('access rules', () => {
     expect(missing).toEqual([]);
   });
 
-  it('only health and auth routes are public', () => {
+  it('only health, auth and the signed provider webhook are public', () => {
     const pub = routes.filter((r) => r.rule?.kind === 'public').map((r) => r.controller);
-    expect(new Set(pub)).toEqual(new Set(['HealthController', 'AuthController']));
+    expect(new Set(pub)).toEqual(
+      new Set(['HealthController', 'AuthController', 'InboundWebhooksController']),
+    );
   });
 
   it('a route with no annotation is rejected by the guard', async () => {

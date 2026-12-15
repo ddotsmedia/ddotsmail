@@ -11,7 +11,7 @@
     },
     "test": {
       "dependsOn": ["^build"],
-      "env": ["TEST_DATABASE_ADMIN_URL"]
+      "env": ["TEST_DATABASE_ADMIN_URL", "TEST_REDIS_URL"]
     }
   },
   "globalPassThroughEnv": ["NEXT_TELEMETRY_DISABLED", "PLAYWRIGHT_BROWSERS_PATH", "CI"]

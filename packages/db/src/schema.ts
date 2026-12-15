@@ -3,6 +3,7 @@ import {
   bigint,
   boolean,
   customType,
+  date,
   foreignKey,
   index,
   inet,
@@ -279,6 +280,16 @@ export const auditLogs = pgTable(
 
 /** Tables protected by org-id RLS (organizations is special-cased by id). */
 export const TENANT_TABLES = [
+  'usage_records',
+  'templates',
+  'template_versions',
+  'smtp_credentials',
+  'domains',
+  'domain_dns_records',
+  'suppressions',
+  'webhook_endpoints',
+  'webhook_deliveries',
+  'provider_attempts',
   'idempotency_keys',
   'email_messages',
   'email_recipients',
@@ -319,6 +330,59 @@ export const idempotencyKeys = pgTable(
   ],
 );
 
+export const templates = pgTable(
+  'templates',
+  {
+    id: id(),
+    organizationId: uuid('organization_id').notNull(),
+    projectId: uuid('project_id').notNull(),
+    name: text('name').notNull(),
+    /** Version number that sends use; null until a version is published. */
+    publishedVersion: integer('published_version'),
+    deletedAt: timestamp('deleted_at', { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.organizationId, t.projectId],
+      foreignColumns: [projects.organizationId, projects.id],
+      name: 'templates_org_project_fk',
+    }).onDelete('cascade'),
+    unique('templates_org_id_uq').on(t.organizationId, t.id),
+    uniqueIndex('templates_project_name_uq')
+      .on(t.projectId, t.name)
+      .where(sql`deleted_at is null`),
+  ],
+);
+
+/** Versions are immutable: an edit is a new version. */
+export const templateVersions = pgTable(
+  'template_versions',
+  {
+    id: id(),
+    organizationId: uuid('organization_id').notNull(),
+    templateId: uuid('template_id').notNull(),
+    version: integer('version').notNull(),
+    subject: text('subject').notNull(),
+    html: text('html'),
+    text: text('text'),
+    variablesSchema: jsonb('variables_schema')
+      .notNull()
+      .default(sql`'{}'::jsonb`),
+    createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.organizationId, t.templateId],
+      foreignColumns: [templates.organizationId, templates.id],
+      name: 'template_versions_org_template_fk',
+    }).onDelete('cascade'),
+    unique('template_versions_template_version_uq').on(t.templateId, t.version),
+    unique('template_versions_org_id_uq').on(t.organizationId, t.id),
+  ],
+);
+
 export const emailMessages = pgTable(
   'email_messages',
   {
@@ -340,6 +404,7 @@ export const emailMessages = pgTable(
       .notNull()
       .default(sql`'[]'::jsonb`),
     apiKeyId: uuid('api_key_id').references(() => apiKeys.id, { onDelete: 'set null' }),
+    templateVersionId: uuid('template_version_id'),
     scheduledAt: timestamp('scheduled_at', { withTimezone: true }),
     status: text('status').notNull().default('accepted'),
     createdAt: createdAt(),
@@ -374,6 +439,8 @@ export const emailRecipients = pgTable(
     bounceType: text('bounce_type'),
     attemptCount: integer('attempt_count').notNull().default(0),
     nextAttemptAt: timestamp('next_attempt_at', { withTimezone: true }),
+    firstAttemptAt: timestamp('first_attempt_at', { withTimezone: true }),
+    claimedAt: timestamp('claimed_at', { withTimezone: true }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -443,6 +510,238 @@ export const outboxEvents = pgTable(
       .on(t.availableAt)
       .where(sql`dispatched_at is null`),
     index('outbox_events_org_idx').on(t.organizationId),
+  ],
+);
+
+export const providerAttempts = pgTable(
+  'provider_attempts',
+  {
+    id: id(),
+    organizationId: uuid('organization_id').notNull(),
+    messageId: uuid('message_id').notNull(),
+    recipientId: uuid('recipient_id').notNull(),
+    attemptNo: integer('attempt_no').notNull(),
+    provider: text('provider').notNull(),
+    startedAt: timestamp('started_at', { withTimezone: true }).notNull().defaultNow(),
+    finishedAt: timestamp('finished_at', { withTimezone: true }),
+    outcome: text('outcome'),
+    httpStatus: integer('http_status'),
+    providerErrorCode: text('provider_error_code'),
+    providerMessageId: text('provider_message_id'),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.organizationId, t.recipientId],
+      foreignColumns: [emailRecipients.organizationId, emailRecipients.id],
+      name: 'provider_attempts_org_recipient_fk',
+    }).onDelete('cascade'),
+    unique('provider_attempts_recipient_attempt_uq').on(t.recipientId, t.attemptNo),
+  ],
+);
+
+export const suppressions = pgTable(
+  'suppressions',
+  {
+    id: id(),
+    organizationId: uuid('organization_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    /** null = organization-wide */
+    projectId: uuid('project_id'),
+    address: text('address').notNull(),
+    reason: text('reason').notNull(),
+    stream: text('stream').notNull().default('all'),
+    sourceEventId: uuid('source_event_id'),
+    createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
+    expiresAt: timestamp('expires_at', { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index('suppressions_lookup_idx').on(t.organizationId, t.address),
+    uniqueIndex('suppressions_scope_uq').on(
+      t.organizationId,
+      sql`coalesce(${t.projectId}, '00000000-0000-0000-0000-000000000000'::uuid)`,
+      t.stream,
+      t.address,
+    ),
+  ],
+);
+
+export const webhookEndpoints = pgTable(
+  'webhook_endpoints',
+  {
+    id: id(),
+    organizationId: uuid('organization_id').notNull(),
+    projectId: uuid('project_id').notNull(),
+    environmentId: uuid('environment_id').notNull(),
+    url: text('url').notNull(),
+    /** AES-256-GCM sealed signing secret (never returned after creation). */
+    secretEnc: text('secret_enc').notNull(),
+    events: text('events').array().notNull(),
+    status: text('status').notNull().default('active'),
+    consecutiveFailures: integer('consecutive_failures').notNull().default(0),
+    disabledReason: text('disabled_reason'),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.organizationId, t.environmentId],
+      foreignColumns: [environments.organizationId, environments.id],
+      name: 'webhook_endpoints_org_env_fk',
+    }).onDelete('cascade'),
+    unique('webhook_endpoints_org_id_uq').on(t.organizationId, t.id),
+    index('webhook_endpoints_env_idx').on(t.environmentId, t.status),
+  ],
+);
+
+export const webhookDeliveries = pgTable(
+  'webhook_deliveries',
+  {
+    id: id(),
+    organizationId: uuid('organization_id').notNull(),
+    endpointId: uuid('endpoint_id').notNull(),
+    eventId: uuid('event_id').notNull(),
+    eventType: text('event_type').notNull(),
+    payload: jsonb('payload').notNull(),
+    state: text('state').notNull().default('pending'),
+    attemptCount: integer('attempt_count').notNull().default(0),
+    nextAttemptAt: timestamp('next_attempt_at', { withTimezone: true }).notNull().defaultNow(),
+    lastStatus: integer('last_status'),
+    lastError: text('last_error'),
+    deliveredAt: timestamp('delivered_at', { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.organizationId, t.endpointId],
+      foreignColumns: [webhookEndpoints.organizationId, webhookEndpoints.id],
+      name: 'webhook_deliveries_org_endpoint_fk',
+    }).onDelete('cascade'),
+    unique('webhook_deliveries_endpoint_event_uq').on(t.endpointId, t.eventId),
+    index('webhook_deliveries_due_idx')
+      .on(t.nextAttemptAt)
+      .where(sql`state = 'pending'`),
+  ],
+);
+
+export const domains = pgTable(
+  'domains',
+  {
+    id: id(),
+    organizationId: uuid('organization_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    projectId: uuid('project_id').notNull(),
+    /** Lowercase, punycode (A-label) form. */
+    name: text('name').notNull(),
+    status: text('status').notNull().default('pending'),
+    failureReason: text('failure_reason'),
+    /** Published as `_ddotmail-verify.<name>` TXT to prove ownership. */
+    verificationToken: text('verification_token').notNull(),
+    dkimSelector: text('dkim_selector').notNull().default('ddotmail'),
+    dkimPublicKey: text('dkim_public_key').notNull(),
+    /** Sealed with the AES-256-GCM helper; never returned by the API. */
+    dkimPrivateKeyEnc: text('dkim_private_key_enc').notNull(),
+    verifiedAt: timestamp('verified_at', { withTimezone: true }),
+    lastCheckedAt: timestamp('last_checked_at', { withTimezone: true }),
+    nextCheckAt: timestamp('next_check_at', { withTimezone: true }).notNull().defaultNow(),
+    deletedAt: timestamp('deleted_at', { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.organizationId, t.projectId],
+      foreignColumns: [projects.organizationId, projects.id],
+      name: 'domains_org_project_fk',
+    }).onDelete('cascade'),
+    unique('domains_org_id_uq').on(t.organizationId, t.id),
+    uniqueIndex('domains_org_name_uq')
+      .on(t.organizationId, t.name)
+      .where(sql`deleted_at is null`),
+    /** A name can be verified in exactly one organization. */
+    uniqueIndex('domains_verified_name_uq')
+      .on(t.name)
+      .where(sql`status = 'verified' and deleted_at is null`),
+    index('domains_project_idx').on(t.projectId),
+    index('domains_due_idx')
+      .on(t.nextCheckAt)
+      .where(sql`deleted_at is null`),
+  ],
+);
+
+export const domainDnsRecords = pgTable(
+  'domain_dns_records',
+  {
+    id: id(),
+    organizationId: uuid('organization_id').notNull(),
+    domainId: uuid('domain_id').notNull(),
+    purpose: text('purpose').notNull(),
+    type: text('type').notNull().default('TXT'),
+    host: text('host').notNull(),
+    expectedValue: text('expected_value').notNull(),
+    /** Required records gate verification; the rest are advisory (DMARC). */
+    required: boolean('required').notNull().default(true),
+    observedValue: text('observed_value'),
+    status: text('status').notNull().default('pending'),
+    lastCheckedAt: timestamp('last_checked_at', { withTimezone: true }),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.organizationId, t.domainId],
+      foreignColumns: [domains.organizationId, domains.id],
+      name: 'domain_dns_records_org_domain_fk',
+    }).onDelete('cascade'),
+    uniqueIndex('domain_dns_records_purpose_uq').on(t.domainId, t.purpose),
+  ],
+);
+
+export const smtpCredentials = pgTable(
+  'smtp_credentials',
+  {
+    id: id(),
+    organizationId: uuid('organization_id').notNull(),
+    projectId: uuid('project_id').notNull(),
+    environmentId: uuid('environment_id').notNull(),
+    name: text('name').notNull(),
+    /** Public login name, `smtp_<12 hex>`; globally unique so the gateway can find it before any tenant is known. */
+    username: text('username').notNull(),
+    /** HMAC-SHA256(pepper, password) of a 256-bit random password that is shown once. */
+    passwordHash: bytea('password_hash').notNull(),
+    lastUsedAt: timestamp('last_used_at', { withTimezone: true }),
+    expiresAt: timestamp('expires_at', { withTimezone: true }),
+    revokedAt: timestamp('revoked_at', { withTimezone: true }),
+    createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.organizationId, t.environmentId],
+      foreignColumns: [environments.organizationId, environments.id],
+      name: 'smtp_credentials_org_env_fk',
+    }).onDelete('cascade'),
+    uniqueIndex('smtp_credentials_username_uq').on(t.username),
+    index('smtp_credentials_env_idx').on(t.environmentId),
+  ],
+);
+
+/** Written only by the rollup worker (admin role); tenants can read their own rows. */
+export const usageRecords = pgTable(
+  'usage_records',
+  {
+    id: id(),
+    organizationId: uuid('organization_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    projectId: uuid('project_id').notNull(),
+    period: date('period', { mode: 'string' }).notNull(),
+    metric: text('metric').notNull(),
+    stream: text('stream').notNull(),
+    quantity: bigint('quantity', { mode: 'number' }).notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('usage_records_uq').on(t.organizationId, t.projectId, t.period, t.metric, t.stream),
+    index('usage_records_org_period_idx').on(t.organizationId, t.period),
   ],
 );
 

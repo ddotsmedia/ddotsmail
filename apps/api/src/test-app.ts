@@ -18,6 +18,10 @@ export type TestApp = {
   db: TestDb;
   mails: { to: string; url: string; token: string }[];
   close(): Promise<void>;
+  /** Inserts an already-verified sending domain (test shortcut; the real flow is covered in domains.test.ts). */
+  verifyDomain(orgId: string, projectId: string, name: string): Promise<void>;
+  /** Mutable DNS zone used by the app's resolver: host -> TXT values. */
+  zone: Map<string, string[]>;
   /** Signs a user up, verifies the email and signs in. Returns the user id and session cookie. */
   signUp(email: string, password?: string): Promise<{ userId: string; cookie: string }>;
   /** Authenticated request helper. */
@@ -36,6 +40,9 @@ export type TestAppOptions = {
   /** Extra controllers (used to plant a deliberately leaky route in the isolation meta-test). */
   extraControllers?: Type[];
   signupEnabled?: boolean;
+  resendWebhookSecret?: string;
+  /** Hook to register extra Fastify plugins before the app starts (metrics tests). */
+  beforeInit?: (fastify: import('fastify').FastifyInstance) => void;
 };
 
 export async function createTestApp(opts: TestAppOptions = {}): Promise<TestApp> {
@@ -49,6 +56,7 @@ export async function createTestApp(opts: TestAppOptions = {}): Promise<TestApp>
       mails.push({ to, url, token });
     },
   };
+  const zone = new Map<string, string[]>();
   const mod = await Test.createTestingModule({
     imports: [
       AppModule.register(
@@ -60,13 +68,20 @@ export async function createTestApp(opts: TestAppOptions = {}): Promise<TestApp>
           trustedOrigins: ['http://localhost:4501'],
           production: false,
           signupEnabled: opts.signupEnabled,
+          resendWebhookSecret: opts.resendWebhookSecret,
+          baseDomain: 'ddotsmail.com',
+          dnsResolver: { txt: async (h) => zone.get(h) ?? [] },
+          webhookResolver: async () => [{ address: '93.184.216.34', family: 4 as const }],
         },
         opts.extraControllers,
       ),
     ],
   }).compile();
-  const app = mod.createNestApplication<NestFastifyApplication>(new FastifyAdapter());
+  const app = mod.createNestApplication<NestFastifyApplication>(new FastifyAdapter(), {
+    rawBody: true,
+  });
   applySecurity(app.getHttpAdapter().getInstance());
+  opts.beforeInit?.(app.getHttpAdapter().getInstance());
   await app.init();
   await app.getHttpAdapter().getInstance().ready();
   const cookieOf = (h: Record<string, unknown>) =>
@@ -79,6 +94,19 @@ export async function createTestApp(opts: TestAppOptions = {}): Promise<TestApp>
     app,
     db,
     mails,
+    zone,
+    async verifyDomain(orgId, projectId, name) {
+      await db.admin.insert(schema.domains).values({
+        organizationId: orgId,
+        projectId,
+        name,
+        status: 'verified',
+        verifiedAt: new Date(),
+        verificationToken: 'test',
+        dkimPublicKey: 'test',
+        dkimPrivateKeyEnc: 'test',
+      });
+    },
     async signUp(email, password = 'correct horse battery staple') {
       await app.inject({
         method: 'POST',
