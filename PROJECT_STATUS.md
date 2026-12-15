@@ -87,3 +87,4 @@ Versions: latest stable; TS 7 / NestJS 12 fall back to TS 6 / NestJS 11 only if 
 - vps-status 'sites' report: read-only probe of other live sites (names + codes) (PR 16)
 - vps-web step nginx-root: root/www/admin names get 302 to app + own cert, other-site snapshot before/after (PR 17)
 - nginx-root: names that resolve like app.<domain> are served; own root files updatable with restore; --expand cert (PR 18)
+- Root domain serves the dashboard: EXTRA_TRUSTED_ORIGINS (strict exact https origins), nginx-root serves root, www/admin 302 to root, use-root verb (PR 19)

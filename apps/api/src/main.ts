@@ -1,7 +1,13 @@
 import 'reflect-metadata';
 import { NestFactory } from '@nestjs/core';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
-import { DEV_AUTH_SECRET, DEV_HOST, parseEnv, signupEnabled } from '@ddotmail/config';
+import {
+  DEV_AUTH_SECRET,
+  DEV_HOST,
+  parseEnv,
+  signupEnabled,
+  trustedDashboardOrigins,
+} from '@ddotmail/config';
 import { createDb, createPool } from '@ddotmail/db';
 import { AppModule } from './app.module.js';
 import { logMailer } from './auth/mailer.js';
@@ -19,7 +25,7 @@ async function bootstrap() {
       mailer: logMailer,
       secret: env.AUTH_SECRET ?? DEV_AUTH_SECRET,
       baseURL: env.API_PUBLIC_URL,
-      trustedOrigins: [env.DASHBOARD_PUBLIC_URL],
+      trustedOrigins: trustedDashboardOrigins(env),
       production,
       signupEnabled: signupEnabled(env),
       baseDomain: env.BASE_DOMAIN,

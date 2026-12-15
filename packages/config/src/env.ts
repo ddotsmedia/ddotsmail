@@ -53,6 +53,8 @@ export const envSchema = z.object({
   SMTP_DEV_PORT: port(PORTS.mailpitSmtp),
   API_PUBLIC_URL: z.string().url().default(`http://localhost:${PORTS.api}`),
   DASHBOARD_PUBLIC_URL: z.string().url().default(`http://localhost:${PORTS.dashboard}`),
+  /** Extra exact origins (comma-separated, https://host only) the dashboard may be served from, e.g. an alias hostname. */
+  EXTRA_TRUSTED_ORIGINS: z.string().optional(),
   AUTH_SECRET: z.string().min(32, 'AUTH_SECRET must be at least 32 characters').optional(),
   SIGNUP_ENABLED: z.enum(['true', 'false']).optional(),
   TRACKING_ENABLED: z
@@ -95,3 +97,36 @@ export function parseEnv(source: Record<string, string | undefined> = process.en
 
 /** Dev/test-only fallback so local runs work without a .env file. Never used in production. */
 export const DEV_AUTH_SECRET = 'dev-only-secret-change-me-0123456789abcdef';
+
+/** Origins allowed for cookie-authenticated writes: the dashboard URL plus exact extras. No wildcards, no paths; https only in production. */
+export function trustedDashboardOrigins(
+  env: Pick<Env, 'NODE_ENV' | 'DASHBOARD_PUBLIC_URL' | 'EXTRA_TRUSTED_ORIGINS'>,
+): string[] {
+  const raw = [env.DASHBOARD_PUBLIC_URL, ...(env.EXTRA_TRUSTED_ORIGINS ?? '').split(',')]
+    .map((v) => v.trim())
+    .filter((v) => v !== '');
+  const out = new Set<string>();
+  for (const v of raw) {
+    let u: URL;
+    try {
+      u = new URL(v);
+    } catch {
+      throw new Error(`Invalid environment: trusted origin "${v}" is not a URL`);
+    }
+    const production = env.NODE_ENV === 'production';
+    if (
+      v.includes('*') ||
+      (u.pathname !== '/' && u.pathname !== '') ||
+      u.search ||
+      u.hash ||
+      u.username
+    ) {
+      throw new Error(`Invalid environment: trusted origin "${v}" must be a bare origin`);
+    }
+    if (u.protocol !== 'https:' && !(u.protocol === 'http:' && !production)) {
+      throw new Error(`Invalid environment: trusted origin "${v}" must use https`);
+    }
+    out.add(u.origin);
+  }
+  return [...out];
+}
