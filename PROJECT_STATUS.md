@@ -71,3 +71,7 @@ Versions: latest stable; TS 7 / NestJS 12 fall back to TS 6 / NestJS 11 only if 
 - T11.4 sonnet: done (files only, nothing executed). deploy/compose.prod.yml, compose.smtp-public.yml, nginx examples, init-roles.sql, backup and preflight scripts, RUNBOOK.md with approval gates; migration CLI in packages/db; invariants tested.
 - M11 COMPLETE. docs/security/m11-review.md (L44-L49).
 - M11 follow-up (owner request: no large images on the VPS): one shared server image for api/worker/gateway, pruned deps (716 MB to 56 MB tree), size budgets and CI check (images.yml), pull-not-build compose, disk-check and label-only cleanup scripts, runbook section 'Images and disk'. M12 must keep these budgets and add the image-size check to the final review.
+- T12.1 plans, subscriptions, invoices, quotas, warm-up caps, billing interface (Stripe stub, fake provider): tests pass (engine 152, api 111, db 16).
+- T12.2 abuse controls: 7-day bounce/complaint thresholds (warn 5%/0.1%, suspend 10%/0.3%, min sample 100), auto-suspend with audit, reinstate/resolve, worker loop every 5 min; 9 tests pass.
+- T12.3 sonnet: done. docs/security/m12-review.md (F1 quota race lock, F2 esbuild audit fix, F3 problem extensions; L52-L56), scripts/load/loadtest.mjs with tests, secret scan clean. M12 COMPLETE.
+- CI fix: node:26 images have no corepack; Dockerfiles now install pnpm 10.28.0 with npm (images job failure on a57c52f).

@@ -32,6 +32,7 @@ export class ProblemFilter implements ExceptionFilter {
     let detail = TITLES[status] ?? 'Error';
     let errors: unknown;
     let code: string | undefined;
+    let extra: Record<string, unknown> | undefined;
     if (exception instanceof HttpException) {
       const r = exception.getResponse();
       if (typeof r === 'string') detail = r;
@@ -43,6 +44,8 @@ export class ProblemFilter implements ExceptionFilter {
           detail = 'Request validation failed';
         }
         if (typeof o.error === 'string' && o.error.includes('_')) code = o.error;
+        const x = (r as { extensions?: unknown }).extensions;
+        if (x && typeof x === 'object') extra = x as Record<string, unknown>;
       }
     } else {
       this.log.error(
@@ -60,6 +63,7 @@ export class ProblemFilter implements ExceptionFilter {
         detail,
         message: detail,
         ...(code ? { code } : {}),
+        ...(extra ?? {}),
         ...(errors ? { errors } : {}),
       });
   }

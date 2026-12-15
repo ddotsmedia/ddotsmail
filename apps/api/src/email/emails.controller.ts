@@ -20,7 +20,9 @@ import { ApiKeyAccess, CurrentPrincipal, type Principal } from '../access/access
 import { ZodPipe } from '../access/zod.pipe.js';
 import { DB } from '../auth/tokens.js';
 import {
+  AccountSuspendedError,
   DomainNotVerifiedError,
+  QuotaExceededError,
   IdempotencyConflictError,
   InvalidEnvironmentError,
   submitEmail,
@@ -83,6 +85,22 @@ export class EmailsController {
       if (e instanceof DomainNotVerifiedError) {
         throw new HttpException({ error: 'domain_not_verified', message: e.message }, 403);
       }
+      if (e instanceof QuotaExceededError) {
+        void reply.header(
+          'retry-after',
+          String(Math.max(1, Math.ceil((e.resetAt.getTime() - Date.now()) / 1000))),
+        );
+        throw new HttpException(
+          {
+            error: 'quota_exceeded',
+            message: e.message,
+            extensions: { scope: e.scope, limit: e.limit, reset_at: e.resetAt.toISOString() },
+          },
+          429,
+        );
+      }
+      if (e instanceof AccountSuspendedError)
+        throw new HttpException({ error: 'account_suspended', message: e.message }, 403);
       if (e instanceof InvalidEnvironmentError) throw new UnauthorizedException();
       throw e;
     }

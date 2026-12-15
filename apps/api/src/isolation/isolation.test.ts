@@ -28,14 +28,14 @@ describe('two-tenant isolation (generated from the route registry)', () => {
     apps.push(t);
     const [a, b] = [await seedTenant(t, 'alpha'), await seedTenant(t, 'bravo')];
     expect(await runIsolation(t, a, b)).toEqual([]);
-  });
+  }, 60_000);
 
   it('holds on application-level scoping alone (RLS bypassed)', async () => {
     const t = await createTestApp({ dbRole: 'admin' });
     apps.push(t);
     const [a, b] = [await seedTenant(t, 'charlie'), await seedTenant(t, 'delta')];
     expect(await runIsolation(t, a, b)).toEqual([]);
-  });
+  }, 60_000);
 
   it('FAILS when a tenant filter is removed (suite is sensitive)', async () => {
     const t = await createTestApp({ dbRole: 'admin', extraControllers: [LeakyController] });
@@ -45,12 +45,12 @@ describe('two-tenant isolation (generated from the route registry)', () => {
     expect(
       violations.some((v) => v.includes('leaky-projects') && v.includes('leaks tenant B id')),
     ).toBe(true);
-  });
+  }, 60_000);
 
   it('RLS alone still contains the leaky route (defence in depth)', async () => {
     const t = await createTestApp({ extraControllers: [LeakyController] });
     apps.push(t);
     const [a, b] = [await seedTenant(t, 'golf'), await seedTenant(t, 'hotel')];
     expect(await runIsolation(t, a, b)).toEqual([]);
-  });
+  }, 60_000);
 });

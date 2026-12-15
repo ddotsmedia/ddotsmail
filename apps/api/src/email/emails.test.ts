@@ -301,4 +301,44 @@ describe('email_events is append-only', () => {
       /permission denied/,
     );
   });
+
+  it('returns 429 quota_exceeded with retry-after, and sandbox sends are not limited', async () => {
+    await t.db.admin
+      .update(schema.plans)
+      .set({ limits: { daily_emails: 1 } })
+      .where(eq(schema.plans.code, 'free'));
+    try {
+      const many = { ...mail, to: ['x1@example.com', 'x2@example.com', 'x3@example.com'] };
+      const r = await api(prodToken, 'POST', '/v1/emails', many);
+      expect(r.status).toBe(429);
+      expect(r.body.code).toBe('quota_exceeded');
+      expect(r.headers['retry-after']).toBeDefined();
+      expect(r.body.scope).toBe('daily');
+      expect(r.body.limit).toBe(1);
+      const sb = await api(devToken, 'POST', '/v1/emails', many);
+      expect(sb.status).toBe(202);
+    } finally {
+      await t.db.admin
+        .update(schema.plans)
+        .set({ limits: { daily_emails: 100 } })
+        .where(eq(schema.plans.code, 'free'));
+    }
+  });
+
+  it('returns 403 account_suspended for a suspended organization', async () => {
+    await t.db.admin
+      .update(schema.organizations)
+      .set({ status: 'suspended' })
+      .where(eq(schema.organizations.id, orgId));
+    try {
+      const r = await api(prodToken, 'POST', '/v1/emails', mail);
+      expect(r.status).toBe(403);
+      expect(r.body.code).toBe('account_suspended');
+    } finally {
+      await t.db.admin
+        .update(schema.organizations)
+        .set({ status: 'active' })
+        .where(eq(schema.organizations.id, orgId));
+    }
+  });
 });

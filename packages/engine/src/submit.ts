@@ -1,3 +1,4 @@
+import { assertCanSend } from './billing/quota.js';
 import { createHash } from 'node:crypto';
 import { renderTemplate, TemplateError, variablesSchema } from '@ddotmail/shared';
 import { and, eq, isNull, schema, sql, uuidv7, withTenant, type Db, type Tx } from '@ddotmail/db';
@@ -246,6 +247,15 @@ export async function submitEmail(
         });
       }
     }
+
+    // Plan allowance, daily and warm-up caps, suspension. Sandbox sends are free and never reach a provider.
+    if (!env.sandbox)
+      await assertCanSend(
+        tx,
+        ctx.orgId,
+        input.to.length + input.cc.length + input.bcc.length,
+        new Date(),
+      );
 
     const messageId = uuidv7();
     await tx.insert(schema.emailMessages).values({

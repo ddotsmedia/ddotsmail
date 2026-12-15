@@ -16,6 +16,7 @@ import {
   rollupRecent,
   systemDnsResolver,
   sweepStuck,
+  evaluateAbuse,
 } from '@ddotmail/engine';
 import {
   ResendAdapter,
@@ -52,6 +53,7 @@ export type WorkerConfig = {
     webhookMs?: number;
     domainsMs?: number;
     usageMs?: number;
+    abuseMs?: number;
   };
   /** Test hook: replaces the system DNS resolver used for domain re-checks. */
   dnsResolver?: import('@ddotmail/engine').DnsResolver;
@@ -157,6 +159,7 @@ export async function startWorker(c: WorkerConfig): Promise<RunningWorker> {
       relayOutbox(db, async (e) => enqueueSend(queue, e.aggregateId)),
     ),
     every(c.intervals?.dueMs ?? 5000, () => dispatchDue(db, (id) => enqueueSend(queue, id))),
+    every(c.intervals?.abuseMs ?? 5 * 60_000, () => evaluateAbuse(db)),
     every(c.intervals?.sweepMs ?? 60_000, () =>
       sweepStuck(db, { olderThanMs: c.sweepOlderThanMs }),
     ),

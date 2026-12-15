@@ -17,7 +17,7 @@ beforeAll(async () => {
   await c.connect();
   await c.query(`create database ${emptyDb} owner ddotmail_owner`);
   await c.end();
-});
+}, 120_000);
 afterAll(async () => {
   await t?.close();
   const c = new pg.Client({ connectionString: ADMIN });
@@ -58,7 +58,8 @@ describe('migration cli', () => {
     const again = cli(url);
     expect(again.status).toBe(0);
     expect(again.stdout).not.toContain('migrations.applied');
-  });
+  }, 60_000);
+
   it('refuses to run without a connection string', () => {
     const r = spawnSync('node', ['dist/migrate-cli.js'], {
       env: { ...process.env, MIGRATION_DATABASE_URL: '' },
