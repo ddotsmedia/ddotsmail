@@ -497,7 +497,7 @@ dkim-init)
   docker volume create --label project=ddotmail ddotmail_dkim >/dev/null
   kv() { docker run --rm -i --label project=ddotmail -v ddotmail_dkim:/k --entrypoint sh postgres:16-alpine -c "$1"; }
   if kv "test -s /k/$dom.pem"; then echo "key exists in volume ddotmail_dkim (left untouched)"; else
-    tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
+    tmp="$(mktemp -d)"; trap 'rm -f "$tmp/k.pem"; rmdir "$tmp" 2>/dev/null' EXIT
     ( umask 077; openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out "$tmp/k.pem" 2>/dev/null )
     kv "umask 077; cat > /k/$dom.pem.tmp && chown 1000:1000 /k/$dom.pem.tmp && chmod 400 /k/$dom.pem.tmp && mv /k/$dom.pem.tmp /k/$dom.pem" < "$tmp/k.pem"
     echo "key created in volume ddotmail_dkim"
