@@ -3,6 +3,7 @@ import {
   bigint,
   boolean,
   customType,
+  date,
   foreignKey,
   index,
   inet,
@@ -279,6 +280,7 @@ export const auditLogs = pgTable(
 
 /** Tables protected by org-id RLS (organizations is special-cased by id). */
 export const TENANT_TABLES = [
+  'usage_records',
   'templates',
   'template_versions',
   'smtp_credentials',
@@ -719,6 +721,27 @@ export const smtpCredentials = pgTable(
     }).onDelete('cascade'),
     uniqueIndex('smtp_credentials_username_uq').on(t.username),
     index('smtp_credentials_env_idx').on(t.environmentId),
+  ],
+);
+
+/** Written only by the rollup worker (admin role); tenants can read their own rows. */
+export const usageRecords = pgTable(
+  'usage_records',
+  {
+    id: id(),
+    organizationId: uuid('organization_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    projectId: uuid('project_id').notNull(),
+    period: date('period', { mode: 'string' }).notNull(),
+    metric: text('metric').notNull(),
+    stream: text('stream').notNull(),
+    quantity: bigint('quantity', { mode: 'number' }).notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('usage_records_uq').on(t.organizationId, t.projectId, t.period, t.metric, t.stream),
+    index('usage_records_org_period_idx').on(t.organizationId, t.period),
   ],
 );
 

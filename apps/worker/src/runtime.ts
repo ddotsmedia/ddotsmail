@@ -12,6 +12,7 @@ import {
   processMessage,
   recheckDueDomains,
   relayOutbox,
+  rollupRecent,
   systemDnsResolver,
   sweepStuck,
 } from '@ddotmail/engine';
@@ -32,6 +33,7 @@ export type WorkerConfig = {
     sweepMs?: number;
     webhookMs?: number;
     domainsMs?: number;
+    usageMs?: number;
   };
   /** Test hook: replaces the system DNS resolver used for domain re-checks. */
   dnsResolver?: import('@ddotmail/engine').DnsResolver;
@@ -91,6 +93,7 @@ export async function startWorker(c: WorkerConfig): Promise<RunningWorker> {
   };
   const post = c.webhookPoster ?? createSafePoster({ allowHttp: !c.production });
   const timers = [
+    every(c.intervals?.usageMs ?? 10 * 60_000, () => rollupRecent(db)),
     every(c.intervals?.domainsMs ?? 60_000, () =>
       recheckDueDomains(db, c.dnsResolver ?? systemDnsResolver),
     ),

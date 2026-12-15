@@ -113,6 +113,20 @@
       "when": 1797323200000,
       "tag": "0015_templates_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1797324423239,
+      "tag": "0016_cynical_lightspeed",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1797323400000,
+      "tag": "0017_usage_rls",
+      "breakpoints": true
     }
   ]
 }
