@@ -24,6 +24,16 @@ nginx_dir() {
   else echo "cannot find the host's nginx include directory" >&2; exit 1; fi
 }
 
+# How nginx answers each DdotMail hostname right now, by Host header on the loopback (HTTP and HTTPS). Read-only.
+probe() {
+  local dom h
+  dom="$(domain)"
+  for h in api app docs smtp; do
+    printf '%s http=%s https=%s\n' "$h.$dom" \
+      "$(curl -s -o /dev/null -m 5 -w '%{http_code} -> %{redirect_url}' -H "Host: $h.$dom" http://127.0.0.1/ || echo down)" \
+      "$(curl -sk -o /dev/null -m 5 -w '%{http_code} -> %{redirect_url}' --resolve "$h.$dom:443:127.0.0.1" "https://$h.$dom/" || echo down)"
+  done
+}
 render() { sed "s/<BASE_DOMAIN>/$(domain)/g" "deploy/nginx/$1.conf.example"; }
 # First server block only: port 80 with the ACME location.
 http_only() { awk '{print} /^}/ {exit}'; }
@@ -56,6 +66,9 @@ status)
     printf '%s ' "$u"; curl -s -o /dev/null -m 4 -w '%{http_code}\n' "http://127.0.0.1:$u" || echo down
   done
   echo "== nginx"; nginx -t 2>&1 | tail -2; ls /etc/nginx/conf.d /etc/nginx/sites-enabled 2>/dev/null | grep ddotmail || echo "no ddotmail nginx files"
+  echo "== how nginx answers our hostnames today (Host header, loopback)"; probe
+  echo "== nginx catch-all or redirect rules (file names only)"
+  nginx -T 2>/dev/null | awk '/^# configuration file /{f=$4} /default_server|abh\.best/{print f}' | sed 's#.*/##' | sort | uniq -c
   echo "== certificates (ddotmail lineages)"
   for l in ddotmail-web ddotmail-smtp; do
     f=/etc/letsencrypt/live/$l/fullchain.pem
@@ -146,8 +159,10 @@ server {
 }
 SMTPBLK
   } > "$tmp/ddotmail-http.conf"
+  echo "-- before"; probe
   put_new "$d/ddotmail-http.conf" "$tmp/ddotmail-http.conf"
   reload_or_revert "$d/ddotmail-http.conf"
+  echo "-- after (our own server blocks must win over the host's catch-all)"; probe
   ;;
 
 certs)
@@ -188,6 +203,7 @@ nginx-ssl)
     put_new "$d/ddotmail-$n.conf" "$tmp/ddotmail-$n.conf" || { rm -f "${new[@]}"; exit 1; }
     new+=("$d/ddotmail-$n.conf")
   done
+  echo "-- before"; probe
   # The port-80 helper file is replaced by the full blocks, which carry the same ACME location. Restore it if the test fails.
   if [ -f "$d/ddotmail-http.conf" ]; then
     mv "$d/ddotmail-http.conf" "$tmp/http.bak"
@@ -198,6 +214,7 @@ nginx-ssl)
   else
     reload_or_revert "${new[@]}"
   fi
+  echo "-- after"; probe
   ;;
 
 smtp-open)

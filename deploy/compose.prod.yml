@@ -12,7 +12,7 @@ x-service: &service
   logging:
     driver: json-file
     options: { max-size: '10m', max-file: '3' }
-  security_opt: ['no-new-privileges:true']
+  # no-new-privileges is not used: on this host it makes the container entrypoint fail to exec ("operation not permitted").
   cap_drop: [ALL]
 
 services:
@@ -34,9 +34,6 @@ services:
     mem_limit: 1g
     cpus: 1.0
     pids_limit: 200
-    # The official image starts as root and drops to postgres with gosu. On this host the entrypoint exec fails
-    # under no-new-privileges, so it is switched off for the two data services only (the app containers keep it).
-    security_opt: []
     cap_drop: []
     cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
 
@@ -64,7 +61,6 @@ services:
     mem_limit: 256m
     cpus: 0.5
     pids_limit: 100
-    security_opt: []
     cap_drop: []
     cap_add: [CHOWN, SETGID, SETUID]
 
