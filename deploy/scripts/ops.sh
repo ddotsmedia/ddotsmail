@@ -1,0 +1,211 @@
+#!/usr/bin/env bash
+# Server-side operations behind the GitHub Actions workflows. Only touches the `ddotmail` compose project, files named
+# ddotmail-* and certbot lineages ddotmail-*. It never cleans up images, never removes volumes, never overwrites an
+# existing .env or another site's file, and never prints a secret (an Actions log of a public repository is public).
+# Usage: ops.sh status | install <tag> | nginx-http | certs | nginx-ssl | smtp-open | smtp-close
+set -euo pipefail
+root="$(cd "$(dirname "$0")/../.." && pwd)"
+cd "$root"
+verb="${1:?verb}"
+domain_default=ddotsmail.com
+C() { docker compose -p ddotmail --env-file deploy/.env -f deploy/compose.prod.yml "$@"; }
+val() { sed -n "s/^$1=//p" deploy/.env | head -1; }
+need_env() { [ -f deploy/.env ] || { echo "deploy/.env missing: run install first" >&2; exit 1; }; }
+domain() { local d; d="$(val BASE_DOMAIN)"; echo "${d:-$domain_default}"; }
+acme_root=/var/www/ddotmail-acme
+
+nginx_dir() {
+  if nginx -T 2>/dev/null | grep -qE 'include\s+/etc/nginx/conf\.d/\*\.conf'; then echo /etc/nginx/conf.d
+  elif nginx -T 2>/dev/null | grep -qE 'include\s+/etc/nginx/sites-enabled/'; then echo /etc/nginx/sites-enabled
+  else echo "cannot find the host's nginx include directory" >&2; exit 1; fi
+}
+
+render() { sed "s/<BASE_DOMAIN>/$(domain)/g" "deploy/nginx/$1.conf.example"; }
+# First server block only: port 80 with the ACME location.
+http_only() { awk '{print} /^}/ {exit}'; }
+
+# Writes a new file, leaves an identical one alone, or stops. Never overwrites different content.
+put_new() {
+  if [ -e "$1" ]; then
+    if cmp -s "$1" "$2"; then echo "unchanged: $1"; return 0; fi
+    echo "refused: $1 exists with different content; not overwriting" >&2; return 1
+  fi
+  install -m 644 "$2" "$1"; echo "wrote $1"
+}
+reload_or_revert() {
+  if nginx -t 2>&1; then nginx -s reload && echo "nginx reloaded"; else
+    echo "nginx -t failed: removing the new files" >&2; rm -f "$@"; nginx -t 2>&1 || true; exit 1; fi
+}
+
+case "$verb" in
+status)
+  echo "== time"; date -u +%FT%TZ
+  echo "== disk"; df -h / | tail -1
+  echo "== memory"; free -m | sed -n 2p
+  echo "== ddotmail containers"; docker ps -a --filter name=ddotmail --format '{{.Names}}\t{{.Image}}\t{{.Status}}' || true
+  echo "== ddotmail images"; docker images --filter label=project=ddotmail --format '{{.Repository}}:{{.Tag}}\t{{.Size}}' || true
+  echo "== ddotmail volumes and network"; docker volume ls --format '{{.Name}}' | grep '^ddotmail' || echo none; docker network ls --format '{{.Name}}' | grep '^ddotmail' || echo none
+  echo "== listening: 4500-4519, 465, 587"; ss -ltn | awk 'NR==1 || $4 ~ /:(45[01][0-9]|465|587)$/'
+  if [ -f deploy/.env ]; then echo "== release"; echo "TAG=$(val TAG)"; fi
+  echo "== health"
+  for u in 4501/healthz 4501/readyz 4500/ 4502/ 4504/healthz; do
+    printf '%s ' "$u"; curl -s -o /dev/null -m 4 -w '%{http_code}\n' "http://127.0.0.1:$u" || echo down
+  done
+  echo "== nginx"; nginx -t 2>&1 | tail -2; ls /etc/nginx/conf.d /etc/nginx/sites-enabled 2>/dev/null | grep ddotmail || echo "no ddotmail nginx files"
+  echo "== certificates (ddotmail lineages)"
+  for l in ddotmail-web ddotmail-smtp; do
+    f=/etc/letsencrypt/live/$l/fullchain.pem
+    if [ -f "$f" ]; then echo "$l: $(openssl x509 -enddate -noout -in "$f")"; else echo "$l: none"; fi
+  done
+  echo "== ufw (smtp rules)"; ufw status 2>/dev/null | grep -E 'ddotmail|^Status' || echo "no ddotmail rules"
+  echo "== dns (from this host)"
+  dom="$domain_default"; [ -f deploy/.env ] && dom="$(domain)"
+  for h in api app docs smtp; do echo "$h.$dom: $(getent hosts "$h.$dom" 2>/dev/null | awk '{print $1}')"; done
+  ;;
+
+install)
+  tag="${2:?tag}"
+  if [ ! -f deploy/.env ]; then
+    r() { openssl rand -base64 36 | tr -d '\n/+='; }
+    umask 077
+    cat > deploy/.env <<ENV
+TAG=$tag
+NODE_ENV=production
+BASE_DOMAIN=$domain_default
+API_PUBLIC_URL=https://api.$domain_default
+DASHBOARD_PUBLIC_URL=https://app.$domain_default
+SIGNUP_ENABLED=true
+AUTH_SECRET=$(r)
+METRICS_TOKEN=$(r)
+POSTGRES_BOOTSTRAP_PASSWORD=$(r)
+DB_OWNER_PASSWORD=$(r)
+DB_APP_PASSWORD=$(r)
+DB_ADMIN_PASSWORD=$(r)
+REDIS_PASSWORD=$(r)
+SMTP_CERT_DIR=/etc/ddotmail-smtp-certs
+PROVIDER_ORDER=resend,ses,sendgrid,smtp
+RESEND_API_KEY=
+RESEND_WEBHOOK_SECRET=
+SENDGRID_API_KEY=
+SES_REGION=
+SES_ACCESS_KEY_ID=
+SES_SECRET_ACCESS_KEY=
+SMTP_RELAY_HOST=
+SMTP_RELAY_USER=
+SMTP_RELAY_PASS=
+ENV
+    echo "deploy/.env created with fresh secrets (values not shown)"
+  else
+    echo "deploy/.env already exists: left untouched"
+  fi
+  free_gb=$(df -BG --output=avail / | tail -1 | tr -dc '0-9')
+  [ "$free_gb" -ge 10 ] || { echo "only ${free_gb} GB free" >&2; exit 1; }
+  if ! docker ps -a --format '{{.Names}}' | grep -q '^ddotmail-'; then
+    if ss -ltn | awk '$4 ~ /:45[01][0-9]$/' | grep -q .; then
+      echo "a port in 4500-4519 is already in use; stopping" >&2; ss -ltn | awk '$4 ~ /:45[01][0-9]$/'; exit 1
+    fi
+  fi
+  C pull postgres redis api
+  C up -d postgres redis
+  for _ in $(seq 1 40); do
+    [ "$(docker inspect -f '{{.State.Health.Status}}' ddotmail-postgres 2>/dev/null)" = healthy ] && break
+    sleep 3
+  done
+  [ "$(docker inspect -f '{{.State.Health.Status}}' ddotmail-postgres)" = healthy ] || { echo "postgres not healthy" >&2; C ps; exit 1; }
+  docker exec -i ddotmail-postgres psql -q -U ddotmail_bootstrap -d ddotmail \
+    -v owner_pw="'$(val DB_OWNER_PASSWORD)'" -v app_pw="'$(val DB_APP_PASSWORD)'" -v admin_pw="'$(val DB_ADMIN_PASSWORD)'" \
+    < deploy/postgres/init-roles.sql > /dev/null
+  echo "roles ready"
+  C --profile migrate run --rm migrate node node_modules/@ddotmail/db/dist/migrate-cli.js --status
+  C --profile migrate run --rm migrate
+  C ps
+  echo "install done: run the deploy workflow with tag $tag to start the applications"
+  ;;
+
+nginx-http)
+  need_env; d="$(nginx_dir)"; mkdir -p "$acme_root"; tmp="$(mktemp -d)"
+  {
+    for n in api app docs; do render "$n" | http_only; done
+    cat <<SMTPBLK
+server {
+    listen 80;
+    server_name smtp.$(domain);
+    location /.well-known/acme-challenge/ { root $acme_root; }
+    location / { return 404; }
+}
+SMTPBLK
+  } > "$tmp/ddotmail-http.conf"
+  put_new "$d/ddotmail-http.conf" "$tmp/ddotmail-http.conf"
+  reload_or_revert "$d/ddotmail-http.conf"
+  ;;
+
+certs)
+  need_env; dom="$(domain)"
+  mail_flag=--register-unsafely-without-email
+  [ -d /etc/letsencrypt/accounts ] && mail_flag=
+  for h in api app docs smtp; do
+    [ -n "$(getent hosts "$h.$dom" | awk '{print $1}')" ] || { echo "$h.$dom does not resolve yet" >&2; exit 1; }
+  done
+  # shellcheck disable=SC2086
+  certbot certonly --webroot -w "$acme_root" --non-interactive --agree-tos $mail_flag --cert-name ddotmail-web -d "api.$dom" -d "app.$dom" -d "docs.$dom"
+  # shellcheck disable=SC2086
+  certbot certonly --webroot -w "$acme_root" --non-interactive --agree-tos $mail_flag --cert-name ddotmail-smtp -d "smtp.$dom"
+  certdir="$(val SMTP_CERT_DIR)"
+  install -d -m 750 -o 1000 -g 1000 "$certdir"
+  hook=/etc/letsencrypt/renewal-hooks/deploy/ddotmail-smtp.sh
+  if [ ! -e "$hook" ]; then
+    install -d /etc/letsencrypt/renewal-hooks/deploy
+    cat > "$hook" <<HOOK
+#!/bin/sh
+# Copies the renewed smtp certificate for DdotMail only and restarts only its gateway.
+[ "\$(basename "\$RENEWED_LINEAGE")" = ddotmail-smtp ] || exit 0
+install -m 640 -o 1000 -g 1000 "\$RENEWED_LINEAGE/privkey.pem" "\$RENEWED_LINEAGE/fullchain.pem" "$certdir/"
+docker restart ddotmail-gateway >/dev/null 2>&1 || true
+HOOK
+    chmod 755 "$hook"
+  fi
+  install -m 640 -o 1000 -g 1000 /etc/letsencrypt/live/ddotmail-smtp/privkey.pem /etc/letsencrypt/live/ddotmail-smtp/fullchain.pem "$certdir/"
+  echo "certificates ready"
+  ;;
+
+nginx-ssl)
+  need_env; d="$(nginx_dir)"; tmp="$(mktemp -d)"
+  [ -f /etc/letsencrypt/live/ddotmail-web/fullchain.pem ] || { echo "run certs first" >&2; exit 1; }
+  new=()
+  for n in api app docs; do
+    render "$n" > "$tmp/ddotmail-$n.conf"
+    put_new "$d/ddotmail-$n.conf" "$tmp/ddotmail-$n.conf" || { rm -f "${new[@]}"; exit 1; }
+    new+=("$d/ddotmail-$n.conf")
+  done
+  # The port-80 helper file is replaced by the full blocks, which carry the same ACME location. Restore it if the test fails.
+  if [ -f "$d/ddotmail-http.conf" ]; then
+    mv "$d/ddotmail-http.conf" "$tmp/http.bak"
+    if nginx -t 2>&1; then nginx -s reload && echo "nginx reloaded"; else
+      echo "nginx -t failed: reverting" >&2
+      rm -f "${new[@]}"; mv "$tmp/http.bak" "$d/ddotmail-http.conf"; nginx -t 2>&1 || true; exit 1
+    fi
+  else
+    reload_or_revert "${new[@]}"
+  fi
+  ;;
+
+smtp-open)
+  need_env; certdir="$(val SMTP_CERT_DIR)"
+  { [ -f "$certdir/fullchain.pem" ] && [ -f "$certdir/privkey.pem" ]; } || { echo "smtp certificate missing: run certs first" >&2; exit 1; }
+  ufw allow 587/tcp comment 'ddotmail smtp submission'
+  ufw allow 465/tcp comment 'ddotmail smtps'
+  docker compose -p ddotmail --env-file deploy/.env -f deploy/compose.prod.yml -f deploy/compose.smtp-public.yml up -d gateway
+  sleep 5
+  docker ps --filter name=ddotmail-gateway --format '{{.Names}}\t{{.Status}}\t{{.Ports}}'
+  ;;
+
+smtp-close)
+  need_env
+  C up -d gateway
+  ufw delete allow 587/tcp || true
+  ufw delete allow 465/tcp || true
+  docker ps --filter name=ddotmail-gateway --format '{{.Names}}\t{{.Status}}\t{{.Ports}}'
+  ;;
+
+*) echo "unknown verb" >&2; exit 2 ;;
+esac

@@ -76,3 +76,4 @@ Versions: latest stable; TS 7 / NestJS 12 fall back to TS 6 / NestJS 11 only if 
 - T12.3 sonnet: done. docs/security/m12-review.md (F1 quota race lock, F2 esbuild audit fix, F3 problem extensions; L52-L56), scripts/load/loadtest.mjs with tests, secret scan clean. M12 COMPLETE.
 - CI fix: node:26 images have no corepack; Dockerfiles now install pnpm 10.28.0 with npm (images job failure on a57c52f).
 - Deploy workflow (manual dispatch, SSH forced command, health check, auto rollback): .github/workflows/deploy.yml, deploy/scripts/{deploy-entry,remote-deploy}.sh, RUNBOOK section added.
+- Ops via GitHub Actions only: ssh forced-command verbs (status, install, deploy, nginx-http, certs, nginx-ssl, smtp-open/close), workflows vps-*.yml, ops.sh; RUNBOOK rewritten; only the key bootstrap is manual.

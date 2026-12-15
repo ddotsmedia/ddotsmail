@@ -151,20 +151,33 @@ The VPS has about 45 GB free and serves 30+ other projects, so DdotMail keeps it
 
 These could not be exercised without Docker Hub access and a real host: image builds of the three Dockerfiles and their real sizes (the pruned server tree was started from a `pnpm deploy` bundle and the API, worker and gateway all answered health checks against a throwaway database), compose health of every service, the migration container path (the same code path was verified against a throwaway database from a `pnpm deploy` bundle), nginx configuration, certificate renewal hooks, SMTP over the public ports with real mail clients, and live provider checks.
 
-## Deploying and updating with GitHub Actions
+## Operating with GitHub Actions (the normal way)
 
-After the first manual install (sections 3 to 9), later releases can run from the `deploy` workflow: Actions, deploy, Run workflow, enter a tag that the `images` workflow already published. It runs only on that click. The workflow connects with a deploy-only SSH key; the key's forced command (`deploy/scripts/deploy-entry.sh`) can do nothing except `deploy <tag>`. On the VPS the script `remote-deploy.sh` checks the disk, backs up, pulls the three images, runs migrations, starts the services, waits for health and, if they are not healthy, restarts the previous tag. It changes only the `TAG` line of `deploy/.env`, touches only the `ddotmail` project, and never prunes.
+Everything after the one-time key setup runs from the GitHub Actions tab, never by pasted commands. Each workflow is manual (Run workflow) and connects with a deploy-only SSH key. The key's forced command (`deploy/scripts/deploy-entry.sh`) accepts only these actions: `status`, `install <tag>`, `deploy <tag>`, `nginx-http`, `certs`, `nginx-ssl`, `smtp-open`, `smtp-close`. The scripts they run (`ops.sh`, `remote-deploy.sh`) live in the repository and follow `main` by fast-forward only, so a change to them is a reviewed pull request. They touch only the `ddotmail` compose project, files named `ddotmail-*` and certbot lineages `ddotmail-*`. They never remove volumes or images, never overwrite an existing `.env` or nginx file, and never print secrets.
 
-One-time setup on the VPS (the owner runs these; each is reversible by deleting the line or file):
+| Workflow      | What it does                                                                                                                      | Gate                          |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
+| `vps-status`  | Read-only: disk, containers, ports, health, nginx files, certificates, DNS                                                        | none                          |
+| `vps-install` | Creates `/opt/ddotmail` files, `deploy/.env` with fresh secrets only if none exists, starts Postgres and Redis, roles, migrations | `production` environment      |
+| `deploy`      | Pulls the tag, backs up, migrates, starts the services, checks health, restarts the previous tag on failure                       | `production` environment      |
+| `vps-web`     | `nginx-http`, then `certs`, then `nginx-ssl`; `nginx -t` before every reload, new files removed on failure                        | `production` environment      |
+| `vps-smtp`    | Opens or closes 465 and 587 (two UFW rules plus the public gateway override); type YES                                            | `production-smtp` environment |
+
+Order for a first install: `vps-status`, `vps-install` (tag `v0.1.0`), `deploy` (same tag), `vps-web` three times (nginx-http, certs, nginx-ssl), `vps-smtp` (open) once SMTP is wanted.
+
+### One-time setup on the VPS (the only manual step)
 
 ```bash
-install -m 755 -o root -g root /opt/ddotmail/repo/deploy/scripts/deploy-entry.sh /opt/ddotmail/deploy-entry.sh
-ssh-keygen -t ed25519 -N '' -C 'ddotmail-github-deploy' -f /root/ddotmail_deploy_key
-echo "command=\"/opt/ddotmail/deploy-entry.sh\",no-pty,no-port-forwarding,no-agent-forwarding,no-X11-forwarding,no-user-rc $(cat /root/ddotmail_deploy_key.pub)" >> /root/.ssh/authorized_keys
-cat /root/ddotmail_deploy_key        # the private key: paste into the GitHub secret VPS_SSH_KEY, then delete the file
-ssh-keyscan -t ed25519 194.164.151.202   # paste the output line into the secret VPS_KNOWN_HOSTS
+install -d /opt/ddotmail && curl -fsSL https://raw.githubusercontent.com/ddotsmedia/ddotsmail/main/deploy/scripts/deploy-entry.sh -o /opt/ddotmail/deploy-entry.sh && chmod 755 /opt/ddotmail/deploy-entry.sh \
+&& ssh-keygen -q -t ed25519 -N '' -C ddotmail-github-deploy -f /root/ddotmail_deploy_key \
+&& echo "command=\"/opt/ddotmail/deploy-entry.sh\",no-pty,no-port-forwarding,no-agent-forwarding,no-X11-forwarding,no-user-rc $(cat /root/ddotmail_deploy_key.pub)" >> /root/.ssh/authorized_keys \
+&& echo "----- VPS_SSH_KEY (copy everything between the lines) -----" && cat /root/ddotmail_deploy_key \
+&& echo "----- VPS_KNOWN_HOSTS -----" && echo "194.164.151.202 $(cut -d' ' -f1,2 /etc/ssh/ssh_host_ed25519_key.pub)" \
+&& rm -f /root/ddotmail_deploy_key /root/ddotmail_deploy_key.pub
 ```
 
 Rollback: remove the `ddotmail-github-deploy` line from `/root/.ssh/authorized_keys` and delete `/opt/ddotmail/deploy-entry.sh`.
 
-GitHub, repository Settings, Secrets and variables, Actions, new repository secrets: `VPS_HOST` (194.164.151.202), `VPS_USER` (root), `VPS_SSH_KEY` (the private key, including its BEGIN and END lines), `VPS_KNOWN_HOSTS` (the keyscan line). Optional: Settings, Environments, `production`, Required reviewers, for a second approval click before each deploy.
+GitHub, repository Settings, Secrets and variables, Actions, new repository secrets: `VPS_HOST` (194.164.151.202), `VPS_USER` (root), `VPS_SSH_KEY` (the private key block including its BEGIN and END lines), `VPS_KNOWN_HOSTS` (the second line printed). Optional: Settings, Environments, `production-smtp`, Required reviewers, for an extra approval click before public ports open.
+
+Secrets generated by `vps-install` stay in `/opt/ddotmail/repo/deploy/.env` (mode 600) and are never printed. The only ones whose loss hurts are `AUTH_SECRET` (stored webhook secrets become unreadable) and the database passwords; the local backups hold the data, not the `.env`.

@@ -1,0 +1,35 @@
+name: vps-web
+
+# nginx server blocks and certificates, in order: nginx-http, certs, nginx-ssl.
+# New files named ddotmail-*.conf only; nginx -t runs before every reload and the new files are removed if it fails.
+# Manual only.
+on:
+  workflow_dispatch:
+    inputs:
+      step:
+        description: 'Run in this order: nginx-http, then certs, then nginx-ssl'
+        type: choice
+        required: true
+        options: [nginx-http, certs, nginx-ssl]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/vps
+        with:
+          command: ${{ inputs.step }}
+          host: ${{ secrets.VPS_HOST }}
+          user: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          known_hosts: ${{ secrets.VPS_KNOWN_HOSTS }}
