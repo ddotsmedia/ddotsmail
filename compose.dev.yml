@@ -1,0 +1,59 @@
+# Dev infrastructure only. Always run with: docker compose -p ddotmail -f compose.dev.yml up -d
+# All host ports bind 127.0.0.1 inside 4500-4519. Never run this on the shared VPS without approval.
+name: ddotmail
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ddotmail
+      POSTGRES_PASSWORD: ddotmail
+      POSTGRES_DB: ddotmail
+    ports:
+      - '127.0.0.1:4510:5432'
+    volumes:
+      - ddotmail_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U ddotmail -d ddotmail']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks: [ddotmail_net]
+
+  redis:
+    image: redis:7-alpine
+    command: ['redis-server', '--appendonly', 'yes']
+    ports:
+      - '127.0.0.1:4511:6379'
+    volumes:
+      - ddotmail_redisdata:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks: [ddotmail_net]
+
+  mailpit:
+    image: axllent/mailpit:latest
+    ports:
+      - '127.0.0.1:4512:1025'
+      - '127.0.0.1:4513:8025'
+    healthcheck:
+      test: ['CMD', '/mailpit', 'readyz']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks: [ddotmail_net]
+
+volumes:
+  ddotmail_pgdata:
+  ddotmail_redisdata:
+
+networks:
+  ddotmail_net:
+    name: ddotmail_net
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.29.0.0/16

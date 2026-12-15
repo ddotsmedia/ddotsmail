@@ -4,7 +4,17 @@ Branch: claude/project-thread-ojxbh2 (local commits only; no push until approved
 Environment: cloud dev container (Node 22.23, pnpm 10.28, Docker 29). Plan targets Node 26 / pnpm 12; engines set to >=22 so both work.
 
 ## Decisions in force
+
 D4 VPS untouched in M1 · D5 backups deferred · D6 no ClamAV · D7 tracking off · D8 Stripe at M12 · D9 BASE_DOMAIN=ddotsmail.com (not purchased) · D10 no customer template code.
 Versions: latest stable; TS 7 / NestJS 12 fall back to TS 6 / NestJS 11 only if the spike fails (P1).
 
 ## Task log
+
+- T1.0 sonnet: done (driver dry-run lists 54 tasks in order)
+- T1.1 haiku-role: done. pnpm workspace, Turborepo, tsconfig base, ESLint 10, Prettier, .nvmrc (26), engines >=22.
+- T1.2 sonnet: DONE WITH ONE FALLBACK. NestJS 12.6.3 + Fastify, Drizzle 0.45.4, Next 16.5.1, Vitest 5.1.2, Zod 4 all build and test. TypeScript 7.0.2 FAILED: typescript-eslint 8.76.0 throws "does not support TS 7.0" (peer <6.1.0; canary too). Fell back to TS 6.0.3 per pre-approved fallback. Revisit when typescript-eslint supports TS 7.
+- T1.3 done: packages/config env schema (BASE_DOMAIN default localhost) + port map, 5 tests.
+- T1.4 PARTIAL: compose.dev.yml written, `docker compose -p ddotmail config` valid, ports 127.0.0.1:4510-4513, subnet 172.29.0.0/16. "Services healthy" NOT verified: Docker Hub returned 429 in the cloud sandbox. Verify on D:\Websites\Ddotsmail.
+- T1.5 done: api (Nest), worker, gateway (Fastify), dashboard (Next) with /healthz + /readyz; smoke tests pass; built api and dashboard standalone start and answer.
+- T1.6 PARTIAL: Dockerfiles (multi-stage, USER node) and .github/workflows/ci.yml written (YAML parses; not pushed). `docker build` NOT run (image pulls blocked). The pnpm deploy and Next standalone steps they rely on were verified outside Docker.
+- Full suite at end of M1: lint, typecheck, build, test all green (see report). Waiting for push approval (P2).
