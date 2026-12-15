@@ -11,6 +11,12 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@ddotmail/config": "workspace:*"
+    "@ddotmail/config": "workspace:*",
+    "@ddotmail/db": "workspace:*",
+    "@ddotmail/engine": "workspace:*",
+    "@ddotmail/providers": "workspace:*",
+    "@ddotmail/shared": "workspace:*",
+    "bullmq": "^6.7.14",
+    "ioredis": "^6.2.0"
   }
 }

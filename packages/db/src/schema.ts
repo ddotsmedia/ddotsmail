@@ -279,6 +279,7 @@ export const auditLogs = pgTable(
 
 /** Tables protected by org-id RLS (organizations is special-cased by id). */
 export const TENANT_TABLES = [
+  'provider_attempts',
   'idempotency_keys',
   'email_messages',
   'email_recipients',
@@ -374,6 +375,8 @@ export const emailRecipients = pgTable(
     bounceType: text('bounce_type'),
     attemptCount: integer('attempt_count').notNull().default(0),
     nextAttemptAt: timestamp('next_attempt_at', { withTimezone: true }),
+    firstAttemptAt: timestamp('first_attempt_at', { withTimezone: true }),
+    claimedAt: timestamp('claimed_at', { withTimezone: true }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -443,6 +446,32 @@ export const outboxEvents = pgTable(
       .on(t.availableAt)
       .where(sql`dispatched_at is null`),
     index('outbox_events_org_idx').on(t.organizationId),
+  ],
+);
+
+export const providerAttempts = pgTable(
+  'provider_attempts',
+  {
+    id: id(),
+    organizationId: uuid('organization_id').notNull(),
+    messageId: uuid('message_id').notNull(),
+    recipientId: uuid('recipient_id').notNull(),
+    attemptNo: integer('attempt_no').notNull(),
+    provider: text('provider').notNull(),
+    startedAt: timestamp('started_at', { withTimezone: true }).notNull().defaultNow(),
+    finishedAt: timestamp('finished_at', { withTimezone: true }),
+    outcome: text('outcome'),
+    httpStatus: integer('http_status'),
+    providerErrorCode: text('provider_error_code'),
+    providerMessageId: text('provider_message_id'),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.organizationId, t.recipientId],
+      foreignColumns: [emailRecipients.organizationId, emailRecipients.id],
+      name: 'provider_attempts_org_recipient_fk',
+    }).onDelete('cascade'),
+    unique('provider_attempts_recipient_attempt_uq').on(t.recipientId, t.attemptNo),
   ],
 );
 

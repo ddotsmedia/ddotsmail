@@ -18,6 +18,12 @@ export const envSchema = z.object({
     .string()
     .url()
     .default(`postgres://ddotmail:ddotmail@127.0.0.1:${PORTS.postgres}/ddotmail`),
+  /** Platform-admin role (BYPASSRLS) used only by the worker's cross-tenant loops. */
+  DATABASE_ADMIN_URL: z
+    .string()
+    .url()
+    .default(`postgres://ddotmail_admin:ddotmail_admin@127.0.0.1:${PORTS.postgres}/ddotmail`),
+  RESEND_API_KEY: z.string().min(1).optional(),
   REDIS_URL: z.string().url().default(`redis://127.0.0.1:${PORTS.redis}`),
   SMTP_DEV_HOST: z.string().default('127.0.0.1'),
   SMTP_DEV_PORT: port(PORTS.mailpitSmtp),
