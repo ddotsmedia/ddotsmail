@@ -90,3 +90,4 @@ Versions: latest stable; TS 7 / NestJS 12 fall back to TS 6 / NestJS 11 only if 
 - Root domain serves the dashboard: EXTRA_TRUSTED_ORIGINS (strict exact https origins), nginx-root serves root, www/admin 302 to root, use-root verb (PR 19)
 - vps-account workflow (verify-first): verifies the only account while no mail provider exists; refuses with 2+ accounts (PR 21)
 - vps-status 'diag': read-only routing diagnosis (abh.best catch-all, SNI tests, public resolvers) (PR 20)
+- Public landing page at / (hero, features, code sample, pricing, CTA, footer); app pages moved to an (app) route group, URLs unchanged; /sign-in?mode=sign-up opens sign-up. Dashboard lint/typecheck/test/build pass. No nginx change needed (root already proxies to the dashboard).

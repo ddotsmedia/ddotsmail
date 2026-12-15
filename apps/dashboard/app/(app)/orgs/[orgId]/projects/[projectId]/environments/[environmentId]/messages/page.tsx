@@ -1,7 +1,7 @@
 'use client';
 import { use, useState } from 'react';
-import { api } from '../../../../../../../../lib/api';
-import { useApi } from '../../../../../../../../lib/use-api';
+import { api } from '../../../../../../../../../lib/api';
+import { useApi } from '../../../../../../../../../lib/use-api';
 
 type Msg = { id: string; status: string; from: string; subject: string | null; createdAt: string };
 type Event = { id: string; type: string; occurredAt: string; source: string };

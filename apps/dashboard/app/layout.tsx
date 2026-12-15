@@ -1,24 +1,15 @@
+import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
-import './globals.css';
-import { SignOut } from './sign-out';
 
-export const metadata = { title: 'DdotMail' };
+export const metadata: Metadata = {
+  title: 'DdotMail',
+  description: 'Email API and SMTP relay for developers, by Ddotsmedia.',
+};
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en">
-      <body>
-        <nav>
-          <a href="/orgs">
-            <strong>DdotMail</strong>
-          </a>
-          <a href="/orgs">Organizations</a>
-          <span style={{ marginLeft: 'auto' }}>
-            <SignOut />
-          </span>
-        </nav>
-        <main>{children}</main>
-      </body>
+      <body style={{ margin: 0 }}>{children}</body>
     </html>
   );
 }
