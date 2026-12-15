@@ -1,9 +1,22 @@
-node_modules
+# Keeps the build context small and the images free of tests, docs and tooling.
 **/node_modules
 .git
-.turbo
+.github
 **/dist
 **/.next
-.env
-.env.*
-!.env.example
+**/.turbo
+**/coverage
+**/test-results
+**/playwright-report
+**/*.test.ts
+**/e2e
+**/.env
+**/.env.*
+sdks
+deploy/*
+!deploy/docker
+tasks
+docs/security
+**/*.md
+!apps/docs/content/*.md
+compose.dev.yml

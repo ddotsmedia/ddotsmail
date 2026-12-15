@@ -1,0 +1,24 @@
+# syntax=docker/dockerfile:1
+# ONE image for the API, the worker and the gateway: they share a single production dependency tree
+# (packages/server), so the host stores one copy instead of three. The service is chosen by the command.
+# Build from the repo root: docker build -f deploy/docker/server.Dockerfile -t ddotmail/server .
+ARG NODE_IMAGE=node:26-alpine
+
+FROM ${NODE_IMAGE} AS build
+RUN corepack enable
+WORKDIR /repo
+COPY . .
+RUN pnpm install --frozen-lockfile --filter @ddotmail/server... \
+ && pnpm --filter @ddotmail/server... build \
+ && pnpm --filter @ddotmail/server deploy --legacy --prod /out \
+ && sh deploy/docker/prune.sh /out
+
+FROM ${NODE_IMAGE} AS runtime
+LABEL project=ddotmail service=server
+ENV NODE_ENV=production
+WORKDIR /app
+# Only the pruned dependency tree: no sources, tests, docs, type declarations or source maps.
+COPY --from=build --chown=node:node /out/node_modules ./node_modules
+USER node
+# Default: the API. Override the command for the worker, the gateway and migrations.
+CMD ["node", "node_modules/@ddotmail/api/dist/main.js"]

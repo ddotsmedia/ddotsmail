@@ -1,0 +1,32 @@
+# DdotMail docs server block. Copy to the host's nginx sites directory as ddotmail-docs.conf.
+# Replace <BASE_DOMAIN> and the two certificate paths (use the host's existing ACME setup; see the runbook).
+# Never edit another site's file. After copying: nginx -t, then nginx -s reload (never restart).
+# Rollback: delete this one file, nginx -t, nginx -s reload.
+server {
+    listen 80;
+    server_name docs.<BASE_DOMAIN>;
+    return 301 https://$host$request_uri;
+}
+
+server {
+    listen 443 ssl;
+    http2 on;
+    server_name docs.<BASE_DOMAIN>;
+
+    ssl_certificate     /path/to/docs.<BASE_DOMAIN>/fullchain.pem;
+    ssl_certificate_key /path/to/docs.<BASE_DOMAIN>/privkey.pem;
+
+    client_max_body_size 1m;
+    server_tokens off;
+    add_header Strict-Transport-Security "max-age=31536000" always;
+
+    location / {
+        proxy_pass http://127.0.0.1:4502;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 60s;
+    }
+}

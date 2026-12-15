@@ -26,5 +26,8 @@
     "@types/smtp-server": "^3.5.13",
     "nodemailer": "^10.6.7",
     "vitest": "^5.1.2"
-  }
+  },
+  "files": [
+    "dist"
+  ]
 }

@@ -9,9 +9,10 @@ WORKDIR /repo
 ARG API_INTERNAL_URL=http://api:4500
 ENV NEXT_TELEMETRY_DISABLED=1 API_INTERNAL_URL=${API_INTERNAL_URL}
 COPY . .
-RUN pnpm install --frozen-lockfile && pnpm --filter @ddotmail/dashboard... build
+RUN pnpm install --frozen-lockfile --filter @ddotmail/dashboard... && pnpm --filter @ddotmail/dashboard... build
 
 FROM ${NODE_IMAGE} AS runtime
+LABEL project=ddotmail service=dashboard
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=4501 HOSTNAME=0.0.0.0
 WORKDIR /app
 COPY --from=build --chown=node:node /repo/apps/dashboard/.next/standalone ./

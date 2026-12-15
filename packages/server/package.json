@@ -1,0 +1,14 @@
+{
+  "name": "@ddotmail/server",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Deployment bundle: API, worker and gateway share one production dependency tree and one image.",
+  "type": "module",
+  "files": [],
+  "dependencies": {
+    "@ddotmail/api": "workspace:*",
+    "@ddotmail/db": "workspace:*",
+    "@ddotmail/gateway": "workspace:*",
+    "@ddotmail/worker": "workspace:*"
+  }
+}

@@ -213,6 +213,7 @@ async function finish(
   at: Date,
 ): Promise<ProcessOutcome> {
   const random = d.random ?? Math.random;
+  const vProvider = (v as { provider?: string }).provider;
   let outcome: ProcessOutcome = 'sent';
   const fan: FanOutEvent[] = [];
   await d.db.transaction(async (tx) => {
@@ -280,6 +281,7 @@ async function finish(
         .update(schema.providerAttempts)
         .set({
           finishedAt: at,
+          ...(vProvider ? { provider: vProvider } : {}),
           outcome: v.outcome,
           httpStatus: 'httpStatus' in v ? v.httpStatus : undefined,
           providerErrorCode: 'code' in v ? v.code : undefined,
@@ -302,7 +304,7 @@ async function finish(
             recipientId: c.id,
             type: event,
             source: 'internal',
-            provider: d.provider.name,
+            provider: vProvider ?? d.provider.name,
             payload: reason ? { reason } : {},
             dedupeKey: eventKey,
             occurredAt: at,

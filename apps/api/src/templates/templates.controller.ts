@@ -35,9 +35,9 @@ const source = {
     .optional(),
   variables: variablesSchema.optional(),
 };
-const createTemplate = z.object({ name: z.string().trim().min(1).max(100), ...source });
-const versionBody = z.object(source);
-const renderBody = z.object({
+export const createTemplate = z.object({ name: z.string().trim().min(1).max(100), ...source });
+export const versionBody = z.object(source);
+export const renderBody = z.object({
   variables: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])).default({}),
 });
 const ver = new ParseIntPipe({

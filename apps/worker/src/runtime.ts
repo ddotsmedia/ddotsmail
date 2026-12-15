@@ -6,6 +6,7 @@ import {
   createSendQueue,
   createSafePoster,
   createSendWorker,
+  ProviderRouter,
   deliverDueWebhooks,
   dispatchDue,
   enqueueSend,
@@ -16,13 +17,30 @@ import {
   systemDnsResolver,
   sweepStuck,
 } from '@ddotmail/engine';
-import { ResendAdapter, type ProviderAdapter } from '@ddotmail/providers';
+import {
+  ResendAdapter,
+  SendGridAdapter,
+  SesAdapter,
+  SmtpRelayAdapter,
+  type ProviderAdapter,
+} from '@ddotmail/providers';
 
 export type WorkerConfig = {
   databaseAdminUrl: string;
   redisUrl: string;
   production: boolean;
   resendApiKey?: string;
+  sendgridApiKey?: string;
+  ses?: {
+    region: string;
+    accessKeyId: string;
+    secretAccessKey: string;
+    sessionToken?: string;
+    configurationSet?: string;
+  };
+  smtpRelay?: { host: string; port: number; secure: boolean; user?: string; pass?: string };
+  /** Priority order of the configured providers. */
+  providerOrder?: string[];
   /** Used to open sealed webhook signing secrets; must equal the API's AUTH_SECRET. */
   authSecret: string;
   /** Test hook: use this adapter instead of building one from config. */
@@ -50,12 +68,47 @@ export const devSimulator: ProviderAdapter = {
   },
 };
 
-export function chooseProvider(
-  c: Pick<WorkerConfig, 'production' | 'resendApiKey' | 'provider'>,
-): ProviderAdapter {
+export type ProviderConfig = Pick<
+  WorkerConfig,
+  | 'production'
+  | 'resendApiKey'
+  | 'sendgridApiKey'
+  | 'ses'
+  | 'smtpRelay'
+  | 'providerOrder'
+  | 'provider'
+>;
+
+/** Builds the sending provider: one adapter, or a router when several are configured. */
+export function chooseProvider(c: ProviderConfig): ProviderAdapter {
   if (c.provider) return c.provider;
-  if (c.resendApiKey) return new ResendAdapter({ apiKey: c.resendApiKey });
-  if (c.production) throw new Error('RESEND_API_KEY is required in production');
+  const built: Record<string, ProviderAdapter | undefined> = {
+    resend: c.resendApiKey ? new ResendAdapter({ apiKey: c.resendApiKey }) : undefined,
+    ses: c.ses ? new SesAdapter(c.ses) : undefined,
+    sendgrid: c.sendgridApiKey ? new SendGridAdapter({ apiKey: c.sendgridApiKey }) : undefined,
+    smtp: c.smtpRelay
+      ? new SmtpRelayAdapter({
+          host: c.smtpRelay.host,
+          port: c.smtpRelay.port,
+          secure: c.smtpRelay.secure,
+          ...(c.smtpRelay.user && c.smtpRelay.pass
+            ? { auth: { user: c.smtpRelay.user, pass: c.smtpRelay.pass } }
+            : {}),
+        })
+      : undefined,
+  };
+  const order = c.providerOrder ?? ['resend', 'ses', 'sendgrid', 'smtp'];
+  const unknown = order.filter((n) => !(n in built));
+  if (unknown.length) throw new Error(`Unknown provider in PROVIDER_ORDER: ${unknown.join(', ')}`);
+  const chosen = order.map((n) => built[n]).filter((p): p is ProviderAdapter => !!p);
+  if (chosen.length === 1) return chosen[0]!;
+  if (chosen.length > 1)
+    // The router opens a provider's circuit before the sender-level breaker (default 5) does.
+    return new ProviderRouter(chosen, { breaker: { failureThreshold: 3, windowMs: 10 * 60_000 } });
+  if (c.production)
+    throw new Error(
+      'At least one provider (RESEND_API_KEY, SES_*, SENDGRID_API_KEY or SMTP_RELAY_HOST) is required in production',
+    );
   return devSimulator;
 }
 

@@ -1,0 +1,13 @@
+# OFF-HOST ONLY: builds the images on a developer machine or CI runner, never on the VPS.
+#   docker compose -p ddotmail-build --env-file deploy/.env.example -f deploy/compose.prod.yml -f deploy/compose.build.yml build
+# The dashboard bakes the API address into its routing rules at build time.
+services:
+  api:
+    build: { context: .., dockerfile: deploy/docker/server.Dockerfile }
+  dashboard:
+    build:
+      context: ..
+      dockerfile: apps/dashboard/Dockerfile
+      args: { API_INTERNAL_URL: 'http://ddotmail-api:4500' }
+  docs:
+    build: { context: .., dockerfile: apps/docs/Dockerfile }

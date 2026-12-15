@@ -1,0 +1,6 @@
+{
+  "unit": "MB (uncompressed, as `docker image inspect` reports)",
+  "server": 300,
+  "dashboard": 300,
+  "docs": 80
+}

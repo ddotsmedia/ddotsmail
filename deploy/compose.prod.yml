@@ -1,0 +1,187 @@
+# DdotMail production stack. WRITTEN, NOT EXECUTED. Read deploy/RUNBOOK.md first.
+# Always run with: docker compose -p ddotmail --env-file deploy/.env -f deploy/compose.prod.yml <command>
+# Never run `down -v` without approval. Host ports bind 127.0.0.1 only, inside 4500-4519.
+# Images are built in CI and pulled here (or loaded with `docker load`); this file never builds on the VPS.
+# Public SMTP ports (465/587) are NOT here on purpose: see compose.smtp-public.yml and the runbook.
+name: ddotmail
+
+x-service: &service
+  restart: unless-stopped
+  networks: [ddotmail_net]
+  labels: { project: ddotmail }
+  logging:
+    driver: json-file
+    options: { max-size: '10m', max-file: '3' }
+  security_opt: ['no-new-privileges:true']
+  cap_drop: [ALL]
+
+services:
+  postgres:
+    <<: *service
+    container_name: ddotmail-postgres
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ddotmail_bootstrap
+      POSTGRES_PASSWORD: ${POSTGRES_BOOTSTRAP_PASSWORD:?set in deploy/.env}
+      POSTGRES_DB: ddotmail
+    volumes:
+      - ddotmail_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U ddotmail_bootstrap -d ddotmail']
+      interval: 10s
+      timeout: 3s
+      retries: 10
+    mem_limit: 1g
+    cpus: 1.0
+    pids_limit: 200
+    cap_drop: []
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
+
+  redis:
+    <<: *service
+    container_name: ddotmail-redis
+    image: redis:7-alpine
+    command:
+      [
+        'redis-server',
+        '--appendonly',
+        'yes',
+        '--requirepass',
+        '${REDIS_PASSWORD:?set in deploy/.env}',
+      ]
+    volumes:
+      - ddotmail_redisdata:/data
+    healthcheck:
+      test: ['CMD-SHELL', 'redis-cli -a "$$REDIS_PASSWORD" ping | grep -q PONG']
+      interval: 10s
+      timeout: 3s
+      retries: 10
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+    mem_limit: 256m
+    cpus: 0.5
+    pids_limit: 100
+    cap_drop: []
+    cap_add: [SETGID, SETUID]
+
+  # One-shot: applies pending migrations as the owner role. Run it by hand (see the runbook), not on `up`.
+  migrate:
+    <<: *service
+    container_name: ddotmail-migrate
+    image: ${REGISTRY:-ghcr.io/ddotsmedia}/ddotmail-server:${TAG:?set TAG to a release tag}
+    pull_policy: missing
+    profiles: ['migrate']
+    restart: 'no'
+    command: ['node', 'node_modules/@ddotmail/db/dist/migrate-cli.js']
+    environment:
+      MIGRATION_DATABASE_URL: postgres://ddotmail_owner:${DB_OWNER_PASSWORD:?}@postgres:5432/ddotmail
+    depends_on: { postgres: { condition: service_healthy } }
+    mem_limit: 256m
+    cpus: 0.5
+    pids_limit: 100
+
+  api:
+    <<: *service
+    container_name: ddotmail-api
+    image: ${REGISTRY:-ghcr.io/ddotsmedia}/ddotmail-server:${TAG:?set TAG to a release tag}
+    pull_policy: missing
+    env_file: [.env]
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgres://ddotmail_app:${DB_APP_PASSWORD:?}@postgres:5432/ddotmail
+      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
+    ports: ['127.0.0.1:4501:4500']
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:4500/healthz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))",
+        ]
+      interval: 15s
+      timeout: 3s
+      retries: 5
+    mem_limit: 512m
+    cpus: 1.0
+    pids_limit: 200
+
+  worker:
+    <<: *service
+    container_name: ddotmail-worker
+    image: ${REGISTRY:-ghcr.io/ddotsmedia}/ddotmail-server:${TAG:?set TAG to a release tag}
+    pull_policy: missing
+    command: ['node', 'node_modules/@ddotmail/worker/dist/main.js']
+    env_file: [.env]
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgres://ddotmail_app:${DB_APP_PASSWORD:?}@postgres:5432/ddotmail
+      DATABASE_ADMIN_URL: postgres://ddotmail_admin:${DB_ADMIN_PASSWORD:?}@postgres:5432/ddotmail
+      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
+    ports: ['127.0.0.1:4503:4503']
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    mem_limit: 512m
+    cpus: 1.0
+    pids_limit: 200
+
+  gateway:
+    <<: *service
+    container_name: ddotmail-gateway
+    image: ${REGISTRY:-ghcr.io/ddotsmedia}/ddotmail-server:${TAG:?set TAG to a release tag}
+    pull_policy: missing
+    command: ['node', 'node_modules/@ddotmail/gateway/dist/main.js']
+    env_file: [.env]
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgres://ddotmail_app:${DB_APP_PASSWORD:?}@postgres:5432/ddotmail
+      SMTP_TLS_KEY_FILE: /certs/privkey.pem
+      SMTP_TLS_CERT_FILE: /certs/fullchain.pem
+    volumes:
+      - ${SMTP_CERT_DIR:?host directory holding privkey.pem and fullchain.pem}:/certs:ro
+    ports: ['127.0.0.1:4504:4502'] # health and metrics only; SMTP ports are published by compose.smtp-public.yml
+    depends_on: { postgres: { condition: service_healthy } }
+    mem_limit: 256m
+    cpus: 0.5
+    pids_limit: 150
+
+  dashboard:
+    <<: *service
+    container_name: ddotmail-dashboard
+    image: ${REGISTRY:-ghcr.io/ddotsmedia}/ddotmail-dashboard:${TAG:?set TAG to a release tag}
+    pull_policy: missing
+    environment:
+      NODE_ENV: production
+    ports: ['127.0.0.1:4500:4501']
+    depends_on: [api]
+    mem_limit: 384m
+    cpus: 0.5
+    pids_limit: 150
+
+  docs:
+    <<: *service
+    container_name: ddotmail-docs
+    image: ${REGISTRY:-ghcr.io/ddotsmedia}/ddotmail-docs:${TAG:?set TAG to a release tag}
+    pull_policy: missing
+    ports: ['127.0.0.1:4502:8080']
+    mem_limit: 64m
+    cpus: 0.25
+    pids_limit: 50
+
+volumes:
+  ddotmail_pgdata:
+    name: ddotmail_pgdata
+  ddotmail_redisdata:
+    name: ddotmail_redisdata
+
+networks:
+  ddotmail_net:
+    name: ddotmail_net
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.29.0.0/16

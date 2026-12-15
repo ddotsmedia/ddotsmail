@@ -66,8 +66,11 @@ export async function seedMessage(
 
 /** Fake provider with a delivery ledger that dedupes on the idempotency key, like Resend. */
 export class FakeProvider implements ProviderAdapter {
-  readonly name = 'fake';
   calls = 0;
+  /** When > 0, the next sends are accepted (recorded in the ledger) but the answer is lost: a timeout. */
+  acceptThenTimeout = 0;
+
+  constructor(readonly name = 'fake') {}
   /** idempotency key -> provider message id (the "real" deliveries). */
   ledger = new Map<string, string>();
   script: ProviderResult[] = [];
@@ -78,6 +81,12 @@ export class FakeProvider implements ProviderAdapter {
     this.calls++;
     if (this.delayMs) await new Promise((r) => setTimeout(r, this.delayMs));
     const next = this.script.shift() ?? this.default;
+    if (this.acceptThenTimeout > 0 && next === 'ok') {
+      this.acceptThenTimeout--;
+      if (!this.ledger.has(req.idempotencyKey))
+        this.ledger.set(req.idempotencyKey, `lost_${this.ledger.size + 1}`);
+      return { outcome: 'transient', code: 'timeout' };
+    }
     if (next !== 'ok') return next;
     let id = this.ledger.get(req.idempotencyKey);
     if (!id) {
