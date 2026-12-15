@@ -66,3 +66,4 @@ Versions: latest stable; TS 7 / NestJS 12 fall back to TS 6 / NestJS 11 only if 
 - T10.5 sonnet: done. ProviderRouter (definite-reject failover only, per-provider circuits), attempt log names real provider, findPossibleDuplicates, outage simulation tests, worker wiring and env.
 - M10 COMPLETE. docs/security/m10-review.md (L39-L43).
 - T11.1 sonnet: done. OpenAPI 3.1 generated from route metadata and the real Zod schemas (docs/openapi.json, drift-tested against the live route list); @ddotmail/node SDK (retries only when safe, auto idempotency key) tested against the real API.
+- T11.2 sonnet: done. scripts/gen-sdks.mjs generates Python (stdlib only) and PHP clients from docs/openapi.json (retry rules from x-retry-safe); smoke tests with a local stub server and PHP's built-in server; staleness check in the test run.

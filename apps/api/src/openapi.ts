@@ -71,6 +71,12 @@ const SUMMARY: Record<string, string> = {
   'WhoamiController.whoami': 'Describe the calling API key',
 };
 
+const RETRY_SAFE_POSTS = new Set([
+  'ApiDomainsController.verify',
+  'ApiTemplatesController.publish',
+  'ApiTemplatesController.render',
+]);
+
 const OPERATION_IDS: Record<string, string> = {
   'EmailsController.send': 'sendEmail',
   'EmailsController.list': 'listEmails',
@@ -121,6 +127,9 @@ export function buildOpenApi(): Record<string, unknown> {
     (paths[toOpenApiPath(`/${r.path.replace(/^\/?v1\//, '')}`)] ??= {})[method] = {
       operationId: OPERATION_IDS[id] ?? id,
       summary: SUMMARY[id] ?? id,
+      // Generator hints: retry on 429/5xx only when it cannot duplicate work.
+      'x-retry-safe': method === 'get' || method === 'delete' || RETRY_SAFE_POSTS.has(id),
+      ...(id === 'EmailsController.send' ? { 'x-idempotency-key': true } : {}),
       tags: [r.controller.replace(/^Api/, '').replace(/Controller$/, '')],
       security: [{ bearerAuth: scope ? [scope] : [] }],
       parameters: [

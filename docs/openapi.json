@@ -20,6 +20,7 @@
       "get": {
         "operationId": "listDomains",
         "summary": "List sending domains",
+        "x-retry-safe": true,
         "tags": [
           "Domains"
         ],
@@ -57,6 +58,7 @@
       "post": {
         "operationId": "createDomain",
         "summary": "Add a sending domain",
+        "x-retry-safe": false,
         "tags": [
           "Domains"
         ],
@@ -116,6 +118,7 @@
       "get": {
         "operationId": "getDomain",
         "summary": "Get a domain with its DNS records",
+        "x-retry-safe": true,
         "tags": [
           "Domains"
         ],
@@ -162,6 +165,7 @@
       "delete": {
         "operationId": "deleteDomain",
         "summary": "Remove a domain",
+        "x-retry-safe": true,
         "tags": [
           "Domains"
         ],
@@ -210,6 +214,7 @@
       "post": {
         "operationId": "verifyDomain",
         "summary": "Check the domain’s DNS now",
+        "x-retry-safe": true,
         "tags": [
           "Domains"
         ],
@@ -258,6 +263,8 @@
       "post": {
         "operationId": "sendEmail",
         "summary": "Send an email (queued; returns 202 with the message id)",
+        "x-retry-safe": false,
+        "x-idempotency-key": true,
         "tags": [
           "Emails"
         ],
@@ -439,6 +446,7 @@
       "get": {
         "operationId": "listEmails",
         "summary": "List sent emails, newest first",
+        "x-retry-safe": true,
         "tags": [
           "Emails"
         ],
@@ -497,6 +505,7 @@
       "get": {
         "operationId": "getEmail",
         "summary": "Get an email and its recipients",
+        "x-retry-safe": true,
         "tags": [
           "Emails"
         ],
@@ -545,6 +554,7 @@
       "get": {
         "operationId": "listEmailEvents",
         "summary": "List an email’s delivery events",
+        "x-retry-safe": true,
         "tags": [
           "Emails"
         ],
@@ -593,6 +603,7 @@
       "get": {
         "operationId": "listTemplates",
         "summary": "List templates",
+        "x-retry-safe": true,
         "tags": [
           "Templates"
         ],
@@ -630,6 +641,7 @@
       "post": {
         "operationId": "createTemplate",
         "summary": "Create a template (version 1, unpublished)",
+        "x-retry-safe": false,
         "tags": [
           "Templates"
         ],
@@ -735,6 +747,7 @@
       "get": {
         "operationId": "getTemplate",
         "summary": "Get a template and its versions",
+        "x-retry-safe": true,
         "tags": [
           "Templates"
         ],
@@ -781,6 +794,7 @@
       "delete": {
         "operationId": "deleteTemplate",
         "summary": "Delete a template",
+        "x-retry-safe": true,
         "tags": [
           "Templates"
         ],
@@ -829,6 +843,7 @@
       "post": {
         "operationId": "createTemplateVersion",
         "summary": "Add a template version",
+        "x-retry-safe": false,
         "tags": [
           "Templates"
         ],
@@ -937,6 +952,7 @@
       "post": {
         "operationId": "publishTemplateVersion",
         "summary": "Publish a template version",
+        "x-retry-safe": true,
         "tags": [
           "Templates"
         ],
@@ -993,6 +1009,7 @@
       "post": {
         "operationId": "renderTemplateVersion",
         "summary": "Render a template version with variables (preview)",
+        "x-retry-safe": true,
         "tags": [
           "Templates"
         ],
@@ -1075,6 +1092,7 @@
       "get": {
         "operationId": "getUsage",
         "summary": "Usage of this key’s project",
+        "x-retry-safe": true,
         "tags": [
           "Usage"
         ],
@@ -1142,6 +1160,7 @@
       "get": {
         "operationId": "whoami",
         "summary": "Describe the calling API key",
+        "x-retry-safe": true,
         "tags": [
           "Whoami"
         ],
