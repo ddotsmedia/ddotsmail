@@ -2,7 +2,7 @@
 # Server-side operations behind the GitHub Actions workflows. Only touches the `ddotmail` compose project, files named
 # ddotmail-* and certbot lineages ddotmail-*. It never cleans up images, never removes volumes, never overwrites an
 # existing .env or another site's file, and never prints a secret (an Actions log of a public repository is public).
-# Usage: ops.sh status | netcheck | sites | logs <service> | install <tag> | nginx-http | certs | nginx-ssl | nginx-root | use-root | diag | smtp-open | smtp-close
+# Usage: ops.sh status | netcheck | sites | logs <service> | install <tag> | nginx-http | certs | nginx-ssl | nginx-root | use-root | diag | verify-first | smtp-open | smtp-close
 set -euo pipefail
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$root"
@@ -409,6 +409,8 @@ verify-first)
   pg -c "update users set email_verified = true, updated_at = now() where (select count(*) from users) = 1" >/dev/null
   mask="$(pg -c "select left(split_part(email,'@',1),1) || '***@' || left(split_part(email,'@',2),1) || '***' from users")"
   echo "verified the only account: $mask"
+  ;;
+
 diag)
   # Read-only: why would a DdotMail name end up on another site? Prints only routing-related directives of other sites
   # (names, listen, default_server, return, map, ssl_certificate paths), never whole files.
