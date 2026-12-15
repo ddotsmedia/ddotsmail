@@ -81,6 +81,9 @@ importers:
       '@better-auth/utils':
         specifier: ^0.5.3
         version: 0.5.3
+      '@ddotmail/node':
+        specifier: workspace:*
+        version: link:../../packages/sdk-node
       '@nestjs/testing':
         specifier: 12.6.3
         version: 12.6.3(@nestjs/common@12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@12.6.3(@nestjs/common@12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2))(reflect-metadata@0.2.2)(rxjs@7.8.2))
@@ -264,6 +267,8 @@ importers:
       smtp-server:
         specifier: ^3.21.12
         version: 3.21.12
+
+  packages/sdk-node: {}
 
   packages/shared:
     dependencies:

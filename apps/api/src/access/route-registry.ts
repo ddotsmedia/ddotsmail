@@ -19,6 +19,31 @@ const join = (...parts: string[]) =>
     .filter(Boolean)
     .join('/');
 
+/** Routes declared on one controller class (no DI needed: reads decorator metadata only). */
+export function scanController(ctor: abstract new (...a: never[]) => object): RouteInfo[] {
+  const out: RouteInfo[] = [];
+  const base = (Reflect.getMetadata(PATH_METADATA, ctor) as string | string[] | undefined) ?? '';
+  const basePath = Array.isArray(base) ? (base[0] ?? '') : base;
+  const classRule = Reflect.getMetadata(ACCESS_KEY, ctor) as AccessRule | undefined;
+  for (const name of Object.getOwnPropertyNames(ctor.prototype)) {
+    if (name === 'constructor') continue;
+    const fn = (ctor.prototype as Record<string, unknown>)[name];
+    if (typeof fn !== 'function') continue;
+    const method = Reflect.getMetadata(METHOD_METADATA, fn) as RequestMethod | undefined;
+    if (method === undefined) continue;
+    const sub = (Reflect.getMetadata(PATH_METADATA, fn) as string | string[] | undefined) ?? '';
+    const subPath = Array.isArray(sub) ? (sub[0] ?? '') : sub;
+    out.push({
+      method: RequestMethod[method] as keyof typeof RequestMethod,
+      path: join(basePath, subPath),
+      handler: name,
+      controller: ctor.name,
+      rule: (Reflect.getMetadata(ACCESS_KEY, fn) as AccessRule | undefined) ?? classRule,
+    });
+  }
+  return out;
+}
+
 /** Enumerates every HTTP route and its access rule from Nest metadata (used by guard-coverage and isolation tests). */
 @Injectable()
 export class RouteRegistry {
@@ -30,27 +55,7 @@ export class RouteRegistry {
       for (const wrapper of mod.controllers.values()) {
         const ctor = wrapper.metatype as (new (...a: never[]) => object) | null;
         if (!ctor) continue;
-        const base =
-          (Reflect.getMetadata(PATH_METADATA, ctor) as string | string[] | undefined) ?? '';
-        const basePath = Array.isArray(base) ? (base[0] ?? '') : base;
-        const classRule = Reflect.getMetadata(ACCESS_KEY, ctor) as AccessRule | undefined;
-        for (const name of Object.getOwnPropertyNames(ctor.prototype)) {
-          if (name === 'constructor') continue;
-          const fn = (ctor.prototype as Record<string, unknown>)[name];
-          if (typeof fn !== 'function') continue;
-          const method = Reflect.getMetadata(METHOD_METADATA, fn) as RequestMethod | undefined;
-          if (method === undefined) continue;
-          const sub =
-            (Reflect.getMetadata(PATH_METADATA, fn) as string | string[] | undefined) ?? '';
-          const subPath = Array.isArray(sub) ? (sub[0] ?? '') : sub;
-          out.push({
-            method: RequestMethod[method] as keyof typeof RequestMethod,
-            path: join(basePath, subPath),
-            handler: name,
-            controller: ctor.name,
-            rule: (Reflect.getMetadata(ACCESS_KEY, fn) as AccessRule | undefined) ?? classRule,
-          });
-        }
+        out.push(...scanController(ctor));
       }
     }
     return out;

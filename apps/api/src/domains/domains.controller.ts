@@ -20,7 +20,7 @@ import {
 import { ZodPipe } from '../access/zod.pipe.js';
 import { DomainsService } from './domains.service.js';
 
-const createDomain = z.object({ name: z.string().trim().min(1).max(253) });
+export const createDomain = z.object({ name: z.string().trim().min(1).max(253) });
 
 @Controller('v1/orgs/:orgId/projects/:projectId/domains')
 export class DomainsController {
