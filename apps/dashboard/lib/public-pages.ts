@@ -5,6 +5,7 @@ export const PUBLIC_PAGES: PublicPage[] = [
   { path: '/', title: 'Home', group: 'product' },
   { path: '/features', title: 'Features', group: 'product' },
   { path: '/pricing', title: 'Pricing', group: 'product' },
+  { path: '/tools/dns-check', title: 'DNS checker', group: 'product' },
   { path: '/guides', title: 'Guides', group: 'product' },
   { path: '/changelog', title: 'Changelog', group: 'product' },
   { path: '/status', title: 'Status', group: 'product' },
