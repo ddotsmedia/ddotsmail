@@ -188,6 +188,7 @@ describe('image size discipline', () => {
       'install',
       'deploy',
       'status',
+      'sites',
       'nginx-http',
       'certs',
       'nginx-ssl',

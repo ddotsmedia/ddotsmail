@@ -2,7 +2,7 @@
 # Server-side operations behind the GitHub Actions workflows. Only touches the `ddotmail` compose project, files named
 # ddotmail-* and certbot lineages ddotmail-*. It never cleans up images, never removes volumes, never overwrites an
 # existing .env or another site's file, and never prints a secret (an Actions log of a public repository is public).
-# Usage: ops.sh status | netcheck | logs <service> | install <tag> | nginx-http | certs | nginx-ssl | smtp-open | smtp-close
+# Usage: ops.sh status | netcheck | sites | logs <service> | install <tag> | nginx-http | certs | nginx-ssl | smtp-open | smtp-close
 set -euo pipefail
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$root"
@@ -105,6 +105,20 @@ status)
   echo "== dns (from this host)"
   dom="$domain_default"; [ -f deploy/.env ] && dom="$(domain)"
   for h in api app docs smtp; do echo "$h.$dom: $(getent hosts "$h.$dom" 2>/dev/null | awk '{print $1}')"; done
+  ;;
+
+sites)
+  # Read-only: do the host's OTHER live sites still answer? Names and status codes only, by Host header on loopback.
+  dom="$(domain)"
+  conf="$(nginx -T 2>/dev/null || true)"
+  names="$(sed -n 's/^[[:space:]]*server_name[[:space:]]\+\(.*\);.*/\1/p' <<<"$conf" | tr ' ' '\n' | grep -E '^[A-Za-z0-9][A-Za-z0-9.-]*\.[A-Za-z]{2,}$' | grep -v "$dom" | sort -u | head -15)"
+  echo "== other sites on this nginx (name, http, https)"
+  while read -r h; do
+    [ -n "$h" ] || continue
+    printf '%s http=%s https=%s\n' "$h" \
+      "$(curl -s -o /dev/null -m 5 -w '%{http_code}' -H "Host: $h" http://127.0.0.1/ || echo down)" \
+      "$(curl -sk -o /dev/null -m 5 -w '%{http_code}' --resolve "$h:443:127.0.0.1" "https://$h/" || echo down)"
+  done <<<"$names"
   ;;
 
 netcheck)
