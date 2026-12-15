@@ -2,6 +2,7 @@ import { Body, Controller, Get, Inject, NotFoundException, Param, Post } from '@
 import { z } from 'zod';
 import { and, eq, isNull, schema, withTenant, type Db } from '@ddotmail/db';
 import { DB } from '../auth/tokens.js';
+import { writeAudit } from '../audit/audit.js';
 import { CurrentOrgUser, RequirePermission, type OrgUser } from '../access/access.js';
 import { conflictOnDuplicate } from '../access/errors.js';
 import { ZodPipe } from '../access/zod.pipe.js';
@@ -59,6 +60,14 @@ export class ProjectsController {
           { organizationId: u.orgId, projectId: project!.id, name: 'production', sandbox: false },
           { organizationId: u.orgId, projectId: project!.id, name: 'development', sandbox: true },
         ]);
+        await writeAudit(tx, {
+          orgId: u.orgId,
+          actor: { type: 'user', userId: u.userId },
+          action: 'project.created',
+          targetType: 'project',
+          targetId: project!.id,
+          metadata: { slug: body.slug },
+        });
         return { data: project };
       });
     } catch (e) {
@@ -121,6 +130,14 @@ export class ProjectsController {
           .insert(schema.environments)
           .values({ organizationId: u.orgId, projectId: pid, ...body })
           .returning();
+        await writeAudit(tx, {
+          orgId: u.orgId,
+          actor: { type: 'user', userId: u.userId },
+          action: 'environment.created',
+          targetType: 'environment',
+          targetId: env!.id,
+          metadata: { projectId: pid, name: body.name, sandbox: body.sandbox },
+        });
         return { data: env };
       });
     } catch (e) {

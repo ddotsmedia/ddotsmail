@@ -3,6 +3,7 @@ import { HealthModule } from './health.module.js';
 import { APP_GUARD } from '@nestjs/core';
 import { AccessGuard } from './access/access.guard.js';
 import { createHmac } from 'node:crypto';
+import { AuditController } from './audit/audit.controller.js';
 import { KeysController } from './keys/keys.controller.js';
 import { WhoamiController } from './keys/whoami.controller.js';
 import { KEY_PEPPER } from './keys/tokens.js';
@@ -17,7 +18,13 @@ export class AppModule {
     return {
       module: AppModule,
       imports: [HealthModule, AuthModule.register(auth)],
-      controllers: [OrgsController, ProjectsController, KeysController, WhoamiController],
+      controllers: [
+        OrgsController,
+        ProjectsController,
+        KeysController,
+        WhoamiController,
+        AuditController,
+      ],
       providers: [
         { provide: APP_GUARD, useClass: AccessGuard },
         {

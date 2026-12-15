@@ -2,6 +2,7 @@ import { Body, Controller, Get, Inject, Param, Post } from '@nestjs/common';
 import { z } from 'zod';
 import { and, eq, schema, uuidv7, withTenant, type Db } from '@ddotmail/db';
 import { DB } from '../auth/tokens.js';
+import { writeAudit } from '../audit/audit.js';
 import {
   CurrentOrgUser,
   CurrentPrincipal,
@@ -64,6 +65,14 @@ export class OrgsController {
         await tx
           .insert(schema.memberships)
           .values({ organizationId: orgId, userId: p.userId, role: 'owner' });
+        await writeAudit(tx, {
+          orgId,
+          actor: { type: 'user', userId: p.userId },
+          action: 'organization.created',
+          targetType: 'organization',
+          targetId: orgId,
+          metadata: { slug: body.slug },
+        });
         return { data: { ...org, role: 'owner' } };
       });
     } catch (e) {

@@ -13,6 +13,7 @@ import { z } from 'zod';
 import { and, eq, schema, withTenant, type Db } from '@ddotmail/db';
 import { API_SCOPES } from '@ddotmail/shared';
 import { DB } from '../auth/tokens.js';
+import { writeAudit } from '../audit/audit.js';
 import { CurrentOrgUser, RequirePermission, type OrgUser } from '../access/access.js';
 import { ZodPipe } from '../access/zod.pipe.js';
 import { KEY_PEPPER } from './tokens.js';
@@ -116,6 +117,14 @@ export class KeysController {
           createdBy: u.userId,
         })
         .returning(cols);
+      await writeAudit(tx, {
+        orgId: u.orgId,
+        actor: { type: 'user', userId: u.userId },
+        action: 'apikey.created',
+        targetType: 'api_key',
+        targetId: row!.id,
+        metadata: { environmentId, prefix: key.prefix, scopes: body.scopes },
+      });
       return { data: { ...row, token: key.token } };
     });
   }
@@ -143,6 +152,14 @@ export class KeysController {
         )
         .returning(cols);
       if (!row) throw new NotFoundException();
+      await writeAudit(tx, {
+        orgId: u.orgId,
+        actor: { type: 'user', userId: u.userId },
+        action: 'apikey.revoked',
+        targetType: 'api_key',
+        targetId: row.id,
+        metadata: { environmentId, prefix: row.prefix },
+      });
       return { data: row };
     });
   }
