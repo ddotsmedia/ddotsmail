@@ -44,7 +44,7 @@ test('sign up, verify, sign in, create org + project, issue and revoke an API ke
   await expect(page.getByRole('link', { name: 'development' })).toBeVisible();
   await page.getByRole('link', { name: 'production' }).click();
 
-  await page.getByPlaceholder('Name').fill('ci-key');
+  await page.getByPlaceholder('Name', { exact: true }).fill('ci-key');
   await page.getByRole('button', { name: 'Create key' }).click();
   await expect(page.getByTestId('new-key')).toHaveText(/^ddm_[0-9a-f]{12}_/);
   await page.getByRole('button', { name: 'I have copied it' }).click();
@@ -53,6 +53,27 @@ test('sign up, verify, sign in, create org + project, issue and revoke an API ke
 
   await page.getByRole('button', { name: 'Revoke' }).click();
   await expect(page.getByRole('cell', { name: 'revoked' })).toBeVisible();
+
+  // Templates: create, preview in a sandboxed frame, publish.
+  await page.getByRole('link', { name: 'Environments' }).click();
+  await page.getByRole('link', { name: 'Templates' }).click();
+  await page.getByPlaceholder('name', { exact: true }).fill('welcome');
+  await page.getByPlaceholder('subject, e.g. Welcome {{name}}').fill('Welcome {{name}}');
+  await page.getByPlaceholder('HTML with {{variables}}').fill('<h1>Hi {{name}}</h1>');
+  await page
+    .getByPlaceholder(/Variables schema/)
+    .fill('{"name":{"type":"string","required":true}}');
+  await page.getByRole('button', { name: 'Create template' }).click();
+  await page.getByRole('link', { name: 'welcome' }).click();
+  await expect(page.getByRole('heading', { name: 'welcome (v1)' })).toBeVisible();
+  await page.locator('textarea').first().fill('{"name":"<i>Ann</i>"}');
+  await page.getByRole('button', { name: 'Preview' }).click();
+  await expect(page.getByText('Welcome <i>Ann</i>')).toBeVisible();
+  const frame = page.frameLocator('iframe[title="preview"]');
+  await expect(frame.locator('h1')).toHaveText('Hi <i>Ann</i>');
+  await expect(page.locator('iframe[title="preview"]')).toHaveAttribute('sandbox', '');
+  await page.getByRole('button', { name: 'Publish v1' }).click();
+  await expect(page.getByText('published v1')).toBeVisible();
 
   // Signing out sends protected pages back to sign-in.
   await page.getByRole('button', { name: 'Sign out' }).click();

@@ -50,3 +50,7 @@ Versions: latest stable; TS 7 / NestJS 12 fall back to TS 6 / NestJS 11 only if 
 - T7.2 sonnet: done. smtp_credentials (RLS), create/list/revoke API (apikey permissions, password shown once), dashboard: SMTP section on the environment page, project domains page with DNS records and Check now.
 - T7.3 sonnet: done. Relay, plaintext-AUTH, brute-force, spoofing, injection, malformed MIME, limits, idle and connection-cap tests (15 gateway tests). docs/security/m7-review.md (L24-L30). Real mail-client interop and the live TLS cert are queued manual items.
 - M7 COMPLETE.
+- T8.1 sonnet: done. templates/template_versions (immutable versions, RLS), session and API-key routes (templates:read/write scopes), publish, render preview, send with {template:{id,variables}} (validated; messages keep template_version_id).
+- T8.2 sonnet: done. Customer templates = closed {{name}} grammar (packages/shared, property-tested); packages/templates = first-party React Email (invite, verify_email) with snapshots. Not yet wired into auth mail (L31).
+- T8.3 sonnet: done. Dashboard templates page (create, sandboxed iframe preview, publish); Playwright flow extended and passing locally.
+- M8 COMPLETE. docs/security/m8-review.md (L31-L34).

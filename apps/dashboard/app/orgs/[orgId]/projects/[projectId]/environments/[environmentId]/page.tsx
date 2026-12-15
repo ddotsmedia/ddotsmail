@@ -82,7 +82,7 @@ function SmtpSection({ base }: { base: string }) {
       <form onSubmit={create}>
         <input
           name="smtp-name"
-          placeholder="Name"
+          placeholder="SMTP credential name"
           value={name}
           onChange={(e) => setName(e.target.value)}
           required

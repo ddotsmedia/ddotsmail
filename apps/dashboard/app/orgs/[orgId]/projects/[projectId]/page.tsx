@@ -40,6 +40,8 @@ export default function ProjectPage({
       {(project.error || envs.error) && <p className="error">{project.error ?? envs.error}</p>}
       <p>
         <a href={`/orgs/${orgId}/projects/${projectId}/domains`}>Sending domains</a>
+        {' · '}
+        <a href={`/orgs/${orgId}/projects/${projectId}/templates`}>Templates</a>
       </p>
       <section>
         <h2>Environments</h2>
