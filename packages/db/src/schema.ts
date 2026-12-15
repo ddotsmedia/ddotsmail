@@ -279,6 +279,8 @@ export const auditLogs = pgTable(
 
 /** Tables protected by org-id RLS (organizations is special-cased by id). */
 export const TENANT_TABLES = [
+  'domains',
+  'domain_dns_records',
   'suppressions',
   'webhook_endpoints',
   'webhook_deliveries',
@@ -560,6 +562,77 @@ export const webhookDeliveries = pgTable(
     index('webhook_deliveries_due_idx')
       .on(t.nextAttemptAt)
       .where(sql`state = 'pending'`),
+  ],
+);
+
+export const domains = pgTable(
+  'domains',
+  {
+    id: id(),
+    organizationId: uuid('organization_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    projectId: uuid('project_id').notNull(),
+    /** Lowercase, punycode (A-label) form. */
+    name: text('name').notNull(),
+    status: text('status').notNull().default('pending'),
+    failureReason: text('failure_reason'),
+    /** Published as `_ddotmail-verify.<name>` TXT to prove ownership. */
+    verificationToken: text('verification_token').notNull(),
+    dkimSelector: text('dkim_selector').notNull().default('ddotmail'),
+    dkimPublicKey: text('dkim_public_key').notNull(),
+    /** Sealed with the AES-256-GCM helper; never returned by the API. */
+    dkimPrivateKeyEnc: text('dkim_private_key_enc').notNull(),
+    verifiedAt: timestamp('verified_at', { withTimezone: true }),
+    lastCheckedAt: timestamp('last_checked_at', { withTimezone: true }),
+    nextCheckAt: timestamp('next_check_at', { withTimezone: true }).notNull().defaultNow(),
+    deletedAt: timestamp('deleted_at', { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.organizationId, t.projectId],
+      foreignColumns: [projects.organizationId, projects.id],
+      name: 'domains_org_project_fk',
+    }).onDelete('cascade'),
+    unique('domains_org_id_uq').on(t.organizationId, t.id),
+    uniqueIndex('domains_org_name_uq')
+      .on(t.organizationId, t.name)
+      .where(sql`deleted_at is null`),
+    /** A name can be verified in exactly one organization. */
+    uniqueIndex('domains_verified_name_uq')
+      .on(t.name)
+      .where(sql`status = 'verified' and deleted_at is null`),
+    index('domains_project_idx').on(t.projectId),
+    index('domains_due_idx')
+      .on(t.nextCheckAt)
+      .where(sql`deleted_at is null`),
+  ],
+);
+
+export const domainDnsRecords = pgTable(
+  'domain_dns_records',
+  {
+    id: id(),
+    organizationId: uuid('organization_id').notNull(),
+    domainId: uuid('domain_id').notNull(),
+    purpose: text('purpose').notNull(),
+    type: text('type').notNull().default('TXT'),
+    host: text('host').notNull(),
+    expectedValue: text('expected_value').notNull(),
+    /** Required records gate verification; the rest are advisory (DMARC). */
+    required: boolean('required').notNull().default(true),
+    observedValue: text('observed_value'),
+    status: text('status').notNull().default('pending'),
+    lastCheckedAt: timestamp('last_checked_at', { withTimezone: true }),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.organizationId, t.domainId],
+      foreignColumns: [domains.organizationId, domains.id],
+      name: 'domain_dns_records_org_domain_fk',
+    }).onDelete('cascade'),
+    uniqueIndex('domain_dns_records_purpose_uq').on(t.domainId, t.purpose),
   ],
 );
 

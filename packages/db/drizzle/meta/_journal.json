@@ -71,6 +71,20 @@
       "when": 1797322342428,
       "tag": "0009_events_hooks_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797322952236,
+      "tag": "0010_sour_namor",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797323000000,
+      "tag": "0011_domains_rls",
+      "breakpoints": true
     }
   ]
 }
