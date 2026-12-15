@@ -1,5 +1,7 @@
 import { Controller, Get } from '@nestjs/common';
+import { Public } from './access/access.js';
 
+@Public()
 @Controller()
 export class HealthController {
   /** Liveness: the process is up. */

@@ -5,7 +5,9 @@ ARG NODE_IMAGE=node:26-alpine
 FROM ${NODE_IMAGE} AS build
 RUN corepack enable
 WORKDIR /repo
-ENV NEXT_TELEMETRY_DISABLED=1
+# Rewrites are fixed at build time: point /api/* at the API service on the compose network.
+ARG API_INTERNAL_URL=http://api:4500
+ENV NEXT_TELEMETRY_DISABLED=1 API_INTERNAL_URL=${API_INTERNAL_URL}
 COPY . .
 RUN pnpm install --frozen-lockfile && pnpm --filter @ddotmail/dashboard... build
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PORTS, PORT_RANGE, parseEnv } from './index.js';
+import { PORTS, PORT_RANGE, parseEnv, signupEnabled } from './index.js';
 
 describe('parseEnv', () => {
   it('applies dev defaults', () => {
@@ -19,6 +19,29 @@ describe('parseEnv', () => {
   });
   it('requires BASE_DOMAIN in production', () => {
     expect(() => parseEnv({ NODE_ENV: 'production' })).toThrow(/BASE_DOMAIN/);
+  });
+});
+
+describe('AUTH_SECRET', () => {
+  it('is required in production and length-checked', () => {
+    expect(() => parseEnv({ NODE_ENV: 'production', BASE_DOMAIN: 'ddotsmail.com' })).toThrow(
+      /AUTH_SECRET/,
+    );
+    expect(() => parseEnv({ AUTH_SECRET: 'short' })).toThrow(/AUTH_SECRET/);
+    expect(parseEnv({ AUTH_SECRET: 'x'.repeat(32) }).AUTH_SECRET).toHaveLength(32);
+  });
+});
+
+describe('signupEnabled', () => {
+  it('defaults on in dev and off in production, and can be overridden', () => {
+    expect(signupEnabled(parseEnv({}))).toBe(true);
+    const prod = {
+      NODE_ENV: 'production',
+      BASE_DOMAIN: 'ddotsmail.com',
+      AUTH_SECRET: 'x'.repeat(32),
+    };
+    expect(signupEnabled(parseEnv(prod))).toBe(false);
+    expect(signupEnabled(parseEnv({ ...prod, SIGNUP_ENABLED: 'true' }))).toBe(true);
   });
 });
 

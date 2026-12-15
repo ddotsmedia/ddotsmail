@@ -6,9 +6,10 @@
     "dev": "next dev -H 127.0.0.1 -p 4501",
     "build": "next build",
     "start": "next start -H 0.0.0.0 -p ${PORT:-4501}",
-    "lint": "eslint app",
+    "lint": "eslint app lib e2e",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "e2e": "playwright test --trace off"
   },
   "dependencies": {
     "next": "16",
@@ -16,7 +17,11 @@
     "react-dom": "19"
   },
   "devDependencies": {
+    "@ddotmail/db": "workspace:*",
+    "@playwright/test": "1.63.0",
+    "@types/pg": "^8.23.1",
     "@types/react": "^19.3.4",
-    "@types/react-dom": "^19.3.0"
+    "@types/react-dom": "^19.3.0",
+    "pg": "^8.23.1"
   }
 }
