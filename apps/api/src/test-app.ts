@@ -6,6 +6,7 @@ import { eq, schema } from '@ddotmail/db';
 import { createTestDb, type TestDb } from '@ddotmail/db/testing';
 import { AppModule } from './app.module.js';
 import type { AuthMailer } from './auth/auth.js';
+import { applySecurity } from './security.js';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type Json = any;
@@ -34,6 +35,7 @@ export type TestAppOptions = {
   dbRole?: 'app' | 'admin';
   /** Extra controllers (used to plant a deliberately leaky route in the isolation meta-test). */
   extraControllers?: Type[];
+  signupEnabled?: boolean;
 };
 
 export async function createTestApp(opts: TestAppOptions = {}): Promise<TestApp> {
@@ -57,12 +59,14 @@ export async function createTestApp(opts: TestAppOptions = {}): Promise<TestApp>
           baseURL: 'http://localhost:4500',
           trustedOrigins: ['http://localhost:4501'],
           production: false,
+          signupEnabled: opts.signupEnabled,
         },
         opts.extraControllers,
       ),
     ],
   }).compile();
   const app = mod.createNestApplication<NestFastifyApplication>(new FastifyAdapter());
+  applySecurity(app.getHttpAdapter().getInstance());
   await app.init();
   await app.getHttpAdapter().getInstance().ready();
   const cookieOf = (h: Record<string, unknown>) =>

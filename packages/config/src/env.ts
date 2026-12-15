@@ -24,6 +24,7 @@ export const envSchema = z.object({
   API_PUBLIC_URL: z.string().url().default(`http://localhost:${PORTS.api}`),
   DASHBOARD_PUBLIC_URL: z.string().url().default(`http://localhost:${PORTS.dashboard}`),
   AUTH_SECRET: z.string().min(32, 'AUTH_SECRET must be at least 32 characters').optional(),
+  SIGNUP_ENABLED: z.enum(['true', 'false']).optional(),
   TRACKING_ENABLED: z
     .enum(['true', 'false'])
     .default('false')
@@ -31,6 +32,11 @@ export const envSchema = z.object({
 });
 
 export type Env = z.infer<typeof envSchema>;
+
+/** Open sign-up is on in dev/test and off in production unless explicitly enabled. */
+export function signupEnabled(env: Pick<Env, 'NODE_ENV' | 'SIGNUP_ENABLED'>): boolean {
+  return env.SIGNUP_ENABLED ? env.SIGNUP_ENABLED === 'true' : env.NODE_ENV !== 'production';
+}
 
 export function parseEnv(source: Record<string, string | undefined> = process.env): Env {
   const result = envSchema.safeParse(source);

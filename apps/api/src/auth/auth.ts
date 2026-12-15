@@ -15,6 +15,7 @@ export type AuthOptions = {
   trustedOrigins: string[];
   mailer: AuthMailer;
   production: boolean;
+  signupEnabled?: boolean;
 };
 
 export function createAuth(o: AuthOptions) {
@@ -41,6 +42,7 @@ export function createAuth(o: AuthOptions) {
     session: { expiresIn: 60 * 60 * 24 * 30, updateAge: 60 * 60 * 24 },
     emailAndPassword: {
       enabled: true,
+      disableSignUp: o.signupEnabled === false,
       requireEmailVerification: true,
       minPasswordLength: 12,
       maxPasswordLength: 128,

@@ -13,6 +13,8 @@ let envId: string;
 let orgId: string;
 let projectId: string;
 
+// The secret may itself contain '_' (base64url), so never split on it.
+const secretOf = (token: string) => token.slice(token.indexOf('_', 4) + 1);
 const bearer = (token: string) => ({ authorization: `Bearer ${token}` });
 const whoami = (token: string) =>
   t.app.inject({ method: 'GET', url: '/v1/whoami', headers: bearer(token) });
@@ -44,11 +46,11 @@ describe('api keys', () => {
     const list = await t.req(cookie, 'GET', base);
     const listed = list.body.data.find((x: Json) => x.id === k.id);
     expect(listed).toBeDefined();
-    expect(JSON.stringify(list.body)).not.toContain(k.token.split('_')[2]);
+    expect(JSON.stringify(list.body)).not.toContain(secretOf(k.token));
     expect(listed.keyHash).toBeUndefined();
     const [row] = await t.db.admin.select().from(schema.apiKeys).where(eq(schema.apiKeys.id, k.id));
     expect(row!.keyHash).toHaveLength(32);
-    expect(row!.keyHash.toString('utf8')).not.toContain(k.token.split('_')[2]);
+    expect(row!.keyHash.toString('utf8')).not.toContain(secretOf(k.token));
   });
 
   it('authenticates, binds to its environment and records last use', async () => {

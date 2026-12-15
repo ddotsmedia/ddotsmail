@@ -2,32 +2,17 @@
   "$schema": "https://turbo.build/schema.json",
   "tasks": {
     "build": {
-      "dependsOn": [
-        "^build"
-      ],
-      "outputs": [
-        "dist/**",
-        ".next/**"
-      ]
+      "dependsOn": ["^build"],
+      "outputs": ["dist/**", ".next/**"]
     },
     "lint": {},
     "typecheck": {
-      "dependsOn": [
-        "^build"
-      ]
+      "dependsOn": ["^build"]
     },
     "test": {
-      "dependsOn": [
-        "^build"
-      ],
-      "env": [
-        "TEST_DATABASE_ADMIN_URL"
-      ]
+      "dependsOn": ["^build"],
+      "env": ["TEST_DATABASE_ADMIN_URL"]
     }
   },
-  "globalPassThroughEnv": [
-    "NEXT_TELEMETRY_DISABLED",
-    "PLAYWRIGHT_BROWSERS_PATH",
-    "CI"
-  ]
+  "globalPassThroughEnv": ["NEXT_TELEMETRY_DISABLED", "PLAYWRIGHT_BROWSERS_PATH", "CI"]
 }

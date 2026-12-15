@@ -2,7 +2,7 @@ import { Global, Module, type DynamicModule } from '@nestjs/common';
 import type { Db } from '@ddotmail/db';
 import { createAuth, type AuthMailer } from './auth.js';
 import { AuthController } from './auth.controller.js';
-import { AUTH, AUTH_MAILER, DB } from './tokens.js';
+import { AUTH, AUTH_MAILER, DB, TRUSTED_ORIGINS } from './tokens.js';
 
 export type AuthModuleOptions = {
   db: Db;
@@ -11,6 +11,7 @@ export type AuthModuleOptions = {
   baseURL: string;
   trustedOrigins: string[];
   production: boolean;
+  signupEnabled?: boolean;
 };
 
 @Global()
@@ -22,10 +23,11 @@ export class AuthModule {
       controllers: [AuthController],
       providers: [
         { provide: DB, useValue: o.db },
+        { provide: TRUSTED_ORIGINS, useValue: [new URL(o.baseURL).origin, ...o.trustedOrigins] },
         { provide: AUTH_MAILER, useValue: o.mailer },
         { provide: AUTH, useFactory: () => createAuth(o) },
       ],
-      exports: [DB, AUTH, AUTH_MAILER],
+      exports: [DB, AUTH, AUTH_MAILER, TRUSTED_ORIGINS],
     };
   }
 }

@@ -10,7 +10,7 @@ import {
 import { Reflector } from '@nestjs/core';
 import { can } from '@ddotmail/shared';
 import { eq, and, sql, withTenant, schema, type Db } from '@ddotmail/db';
-import { AUTH, DB } from '../auth/tokens.js';
+import { AUTH, DB, TRUSTED_ORIGINS } from '../auth/tokens.js';
 import type { Auth } from '../auth/auth.js';
 import { KEY_PEPPER } from '../keys/tokens.js';
 import { parseKey, verifySecret } from '../keys/key-crypto.js';
@@ -29,6 +29,7 @@ export class AccessGuard implements CanActivate {
     @Inject(AUTH) private readonly auth: Auth,
     @Inject(DB) private readonly db: Db,
     @Inject(KEY_PEPPER) private readonly pepper: string,
+    @Inject(TRUSTED_ORIGINS) private readonly trustedOrigins: string[] = [],
   ) {}
 
   async canActivate(ctx: ExecutionContext): Promise<boolean> {
@@ -45,6 +46,16 @@ export class AccessGuard implements CanActivate {
     for (const [k, v] of Object.entries(req.headers)) {
       if (Array.isArray(v)) v.forEach((x) => headers.append(k, x));
       else if (v !== undefined) headers.set(k, v);
+    }
+    // Cookie-authenticated writes must come from our own origin (CSRF defence in depth; SameSite=Lax is the first layer).
+    const origin = req.headers.origin;
+    if (
+      req.method !== 'GET' &&
+      req.method !== 'HEAD' &&
+      origin &&
+      !this.trustedOrigins.includes(origin)
+    ) {
+      throw new ForbiddenException('invalid origin');
     }
     const session = await this.auth.api.getSession({ headers });
     if (!session) throw new UnauthorizedException();
