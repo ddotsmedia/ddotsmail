@@ -4,8 +4,8 @@ import { contactEmail } from '../../../lib/public-pages';
 import s from '../../landing.module.css';
 
 export const metadata: Metadata = {
-  title: 'Contact · DdotMail',
-  description: 'Get help with DdotMail or talk to us about higher volumes.',
+  title: 'Contact · DdotsMail',
+  description: 'Get help with DdotsMail or talk to us about higher volumes.',
 };
 
 export default async function Contact() {
@@ -42,7 +42,7 @@ export default async function Contact() {
         <article className={s.card}>
           <span className={s.tag}>SEC</span>
           <h3>Security and abuse</h3>
-          <p>Report a vulnerability or email sent through DdotMail that you did not ask for.</p>
+          <p>Report a vulnerability or email sent through DdotsMail that you did not ask for.</p>
           <p style={{ marginTop: '1rem' }}>
             <a href={`mailto:${email}?subject=Security%20or%20abuse`}>{email}</a>
           </p>

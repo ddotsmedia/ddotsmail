@@ -12,11 +12,11 @@ export async function siteContext(): Promise<{ links: SiteLinks; signedIn: boole
 
 function Brand() {
   return (
-    <a href="/" className={s.brand} aria-label="DdotMail home">
+    <a href="/" className={s.brand} aria-label="DdotsMail home">
       <span className={s.mark} aria-hidden="true">
         @
       </span>
-      DdotMail
+      DdotsMail
     </a>
   );
 }

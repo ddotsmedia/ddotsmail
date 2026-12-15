@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Removes DdotMail's OWN unused images only. Dry run unless you pass --apply.
-# It keeps every image a container uses and the KEEP newest tags of each DdotMail image (default 2:
+# Removes DdotsMail's OWN unused images only. Dry run unless you pass --apply.
+# It keeps every image a container uses and the KEEP newest tags of each DdotsMail image (default 2:
 # the running release and the previous one, so a rollback needs no pull).
 # It never runs `docker system prune` and never touches an image without the label project=ddotmail,
 # because this host serves 30+ other projects.
@@ -15,5 +15,5 @@ for repo in $(docker image ls --filter label=project=ddotmail --format '{{.Repos
     if [ "$apply" = 1 ]; then docker image rm "$id" && echo "removed: $ref"; else echo "would remove: $ref"; fi
   done
 done
-# Dangling layers that belong to DdotMail builds only.
+# Dangling layers that belong to DdotsMail builds only.
 if [ "$apply" = 1 ]; then docker image prune -f --filter label=project=ddotmail; else docker image ls --filter dangling=true --filter label=project=ddotmail; fi

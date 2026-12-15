@@ -1,6 +1,6 @@
 name: vps-status
 
-# Read-only report for DdotMail on the VPS: disk, containers, ports, health, nginx files, certificates, DNS.
+# Read-only report for DdotsMail on the VPS: disk, containers, ports, health, nginx files, certificates, DNS.
 # Choose `netcheck` to also test container networking and list the host firewall rules that mention our subnet.
 # Manual only. Output never contains secrets.
 on:

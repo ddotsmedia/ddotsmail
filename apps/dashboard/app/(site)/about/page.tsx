@@ -3,8 +3,8 @@ import { SitePage } from '../../../components/site-chrome';
 import s from '../../landing.module.css';
 
 export const metadata: Metadata = {
-  title: 'About · DdotMail',
-  description: 'DdotMail is the email API built and run by Ddotsmedia.',
+  title: 'About · DdotsMail',
+  description: 'DdotsMail is the email API built and run by Ddotsmedia.',
 };
 
 export default function About() {
@@ -12,7 +12,7 @@ export default function About() {
     <SitePage
       eyebrow="About"
       title="Email infrastructure, built by Ddotsmedia."
-      lede="DdotMail started as the sending platform behind Ddotsmedia’s own products. Now it is open to every developer."
+      lede="DdotsMail started as the sending platform behind Ddotsmedia’s own products. Now it is open to every developer."
     >
       <div className={s.prose}>
         <h2>Why we built it</h2>

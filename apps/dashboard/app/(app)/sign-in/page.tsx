@@ -1,6 +1,6 @@
 import { SignInForm } from './sign-in-form';
 
-export const metadata = { title: 'Sign in · DdotMail' };
+export const metadata = { title: 'Sign in · DdotsMail' };
 
 export default async function SignIn({
   searchParams,

@@ -49,7 +49,7 @@ Notes:
 - **One SPF record only.** If suqly.com already has `v=spf1 ...` (for example for Google Workspace), do not add a second one. Add `include:spf.ddotsmail.com` to the existing record: `v=spf1 include:_spf.google.com include:spf.ddotsmail.com ~all`. DdotsMail accepts any SPF record that contains the include.
 - In most DNS panels the host is entered without the domain (`_ddotmail-verify`, `ddotmail._domainkey`, `_dmarc`, `@`).
 - If suqly.com already has a DMARC record, keep it.
-- There is no return-path record in the current version, even though `docs/domains.md` mentions one.
+- There is no return-path record in the current version, even though `apps/docs/content/domains.md` mentions one.
 - **Also add the provider's records (blocker B2).** With Resend, add suqly.com in Resend and create the records it shows (typically a DKIM TXT at `resend._domainkey`, plus an MX and an SPF TXT on the `send` subdomain). These do not conflict with the DdotsMail records.
 
 Then press **Verify** or call `POST /v1/domains/{id}/verify` (at most once every 15 seconds per domain). The three required records must match before the status becomes `verified`. While the worker is stopped (B1) there is no automatic re-check, so press Verify yourself after DNS has spread. Sending from `suqly.com` or any subdomain (such as `mail.suqly.com`) is allowed once it is verified.

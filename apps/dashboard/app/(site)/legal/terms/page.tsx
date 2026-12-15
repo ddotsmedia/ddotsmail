@@ -5,8 +5,8 @@ import { contactEmail } from '../../../../lib/public-pages';
 import s from '../../../landing.module.css';
 
 export const metadata: Metadata = {
-  title: 'Terms of service · DdotMail',
-  description: 'The terms for using DdotMail.',
+  title: 'Terms of service · DdotsMail',
+  description: 'The terms for using DdotsMail.',
 };
 
 export default async function Terms() {
@@ -19,8 +19,8 @@ export default async function Terms() {
         <h2>1. Agreement</h2>
         <p>
           These terms are an agreement between you and Ddotsmedia [legal entity name] for the use of
-          DdotMail. By creating an account you accept them on behalf of yourself or the organization
-          you represent.
+          DdotsMail. By creating an account you accept them on behalf of yourself or the
+          organization you represent.
         </p>
         <h2>2. Your account</h2>
         <p>
@@ -48,7 +48,7 @@ export default async function Terms() {
         </p>
         <h2>6. Availability</h2>
         <p>
-          We work to keep DdotMail available but do not promise uninterrupted service. [Service
+          We work to keep DdotsMail available but do not promise uninterrupted service. [Service
           level commitments, if any.]
         </p>
         <h2>7. Disclaimers and liability</h2>

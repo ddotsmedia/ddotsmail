@@ -1,4 +1,4 @@
-/** Dev port map. Everything binds 127.0.0.1 inside 4500-4519 (reserved for DdotMail). */
+/** Dev port map. Everything binds 127.0.0.1 inside 4500-4519 (reserved for DdotsMail). */
 export const PORTS = {
   api: 4500,
   dashboard: 4501,

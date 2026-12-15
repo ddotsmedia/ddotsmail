@@ -4,8 +4,8 @@ import { checkStatus, type ComponentStatus } from '../../../lib/status';
 import s from '../../landing.module.css';
 
 export const metadata: Metadata = {
-  title: 'Status · DdotMail',
-  description: 'Live status of the DdotMail API and dashboard.',
+  title: 'Status · DdotsMail',
+  description: 'Live status of the DdotsMail API and dashboard.',
 };
 export const dynamic = 'force-dynamic';
 
