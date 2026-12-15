@@ -62,10 +62,12 @@ if docker inspect ddotmail-postgres >/dev/null 2>&1; then
   C --profile migrate run --rm migrate   # expand-then-contract migrations only; a failure stops the release here
 fi
 
-C up -d "${services[@]}"
+# A failed `up` (for example a mount the host refuses) must not leave the stack stopped: fall through to the rollback.
+up_ok=1
+C up -d "${services[@]}" || { up_ok=0; echo "docker compose up failed for $tag" >&2; }
 [ -z "${NO_WORKER:-}" ] || C stop worker >/dev/null 2>&1 || true
 
-if health; then
+if [ "$up_ok" = 1 ] && health; then
   tmp="$(mktemp deploy/.env.XXXXXX)"
   chmod 600 "$tmp"
   sed "s/^TAG=.*/TAG=$tag/" deploy/.env > "$tmp"
@@ -79,7 +81,7 @@ C ps >&2 || true
 if [ -n "${prev:-}" ] && [ "$prev" != "$tag" ] && [ "$prev" != "local" ]; then
   echo "rolling back to $prev" >&2
   export TAG="$prev"
-  C up -d "${services[@]}"
+  C up -d "${services[@]}" || true
   if health; then echo "rolled back to $prev, healthy" >&2; else echo "ROLLBACK ALSO UNHEALTHY: needs a person" >&2; fi
 fi
 exit 1
