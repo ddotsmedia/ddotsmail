@@ -80,3 +80,4 @@ Versions: latest stable; TS 7 / NestJS 12 fall back to TS 6 / NestJS 11 only if 
 - Compose: postgres and redis run without no-new-privileges (entrypoint exec failed with 'operation not permitted' on the VPS); redis also gets CHOWN.
 - Compose: no-new-privileges removed everywhere (breaks container entrypoints on the VPS). ops.sh: nginx probe by Host header in status, nginx-http and nginx-ssl (before/after).
 - vps netcheck report (container networking and firewall rules mentioning our subnet) after migrate ETIMEDOUT between containers on ddotmail_net.
+- Network: ddotmail_net subnet is now DDOTMAIL_SUBNET (default 172.29.0.0/16); install picks a free range when another bridge already routes 172.29 (found on the VPS: two bridges with 172.29.0.0/16, container traffic timed out).
