@@ -12,6 +12,18 @@
   },
   "dependencies": {
     "@ddotmail/config": "workspace:*",
-    "fastify": "^5.12.9"
+    "@ddotmail/db": "workspace:*",
+    "@ddotmail/engine": "workspace:*",
+    "@ddotmail/shared": "workspace:*",
+    "fastify": "^5.12.9",
+    "mailparser": "^3.15.5",
+    "smtp-server": "^3.21.12"
+  },
+  "devDependencies": {
+    "@types/mailparser": "^3.10.0",
+    "@types/nodemailer": "^8.0.2",
+    "@types/smtp-server": "^3.5.13",
+    "nodemailer": "^10.6.7",
+    "vitest": "^5.1.2"
   }
 }

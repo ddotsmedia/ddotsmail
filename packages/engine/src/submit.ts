@@ -1,13 +1,16 @@
 import { createHash } from 'node:crypto';
 import { and, eq, isNull, schema, sql, uuidv7, withTenant, type Db, type Tx } from '@ddotmail/db';
-import { fanOutEvents, findSuppressed, fromDomain } from '@ddotmail/engine';
+import { fanOutEvents } from './events.js';
+import { findSuppressed } from './suppress.js';
+import { fromDomain } from './domains/records.js';
 import type { SubmitEmailInput } from '@ddotmail/shared';
 
 export type SubmitContext = {
   orgId: string;
   projectId: string;
   environmentId: string;
-  apiKeyId: string;
+  apiKeyId: string | null;
+  source?: 'api' | 'smtp';
   idempotencyKey?: string;
 };
 
@@ -42,6 +45,29 @@ export class DomainNotVerifiedError extends Error {
 }
 
 const IDEMPOTENCY_TTL_MS = 24 * 3600 * 1000;
+
+/** Is `domain` (or a parent of it) a verified, non-deleted domain of this project? */
+export async function isVerifiedSender(
+  tx: Tx,
+  orgId: string,
+  projectId: string,
+  domain: string,
+): Promise<boolean> {
+  const rows = await tx
+    .select({ id: schema.domains.id })
+    .from(schema.domains)
+    .where(
+      and(
+        eq(schema.domains.organizationId, orgId),
+        eq(schema.domains.projectId, projectId),
+        eq(schema.domains.status, 'verified'),
+        isNull(schema.domains.deletedAt),
+        sql`(${schema.domains.name} = ${domain} or ${domain} like '%.' || ${schema.domains.name})`,
+      ),
+    )
+    .limit(1);
+  return rows.length > 0;
+}
 
 /** Stable hash of the request: key order does not matter, recipients are compared case-insensitively. */
 export function requestHash(input: SubmitEmailInput): string {
@@ -90,22 +116,8 @@ export async function submitEmail(
     // Send gate: real environments may only send from a verified domain (or a subdomain of one) of this project.
     if (!env.sandbox) {
       const fd = fromDomain(input.from);
-      const ok = fd
-        ? await tx
-            .select({ id: schema.domains.id })
-            .from(schema.domains)
-            .where(
-              and(
-                eq(schema.domains.organizationId, ctx.orgId),
-                eq(schema.domains.projectId, ctx.projectId),
-                eq(schema.domains.status, 'verified'),
-                isNull(schema.domains.deletedAt),
-                sql`(${schema.domains.name} = ${fd} or ${fd} like '%.' || ${schema.domains.name})`,
-              ),
-            )
-            .limit(1)
-        : [];
-      if (ok.length === 0) throw new DomainNotVerifiedError(fd);
+      if (!fd || !(await isVerifiedSender(tx, ctx.orgId, ctx.projectId, fd)))
+        throw new DomainNotVerifiedError(fd);
     }
 
     let idemId: string | undefined;
@@ -162,7 +174,7 @@ export async function submitEmail(
       organizationId: ctx.orgId,
       projectId: ctx.projectId,
       environmentId: ctx.environmentId,
-      source: 'api',
+      source: ctx.source ?? 'api',
       stream: input.stream,
       fromAddress: input.from,
       replyTo: input.reply_to ?? null,

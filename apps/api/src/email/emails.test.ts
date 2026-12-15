@@ -96,7 +96,7 @@ describe('POST /v1/emails (engine)', () => {
       .select({ n: sql<number>`count(*)::int` })
       .from(schema.emailMessages);
     // Force a failure after the message insert by violating a CHECK on stream via raw body bypass: unknown stream is rejected by Zod, so use a duplicate recipient in the DB layer instead.
-    const { submitEmail } = await import('./engine.js');
+    const { submitEmail } = await import('@ddotmail/engine');
     await expect(
       submitEmail(
         t.db.app,

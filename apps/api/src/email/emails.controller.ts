@@ -24,7 +24,7 @@ import {
   IdempotencyConflictError,
   InvalidEnvironmentError,
   submitEmail,
-} from './engine.js';
+} from '@ddotmail/engine';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const IDEM_RE = /^[\x21-\x7e]{1,255}$/;

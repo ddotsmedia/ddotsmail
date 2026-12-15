@@ -7,3 +7,5 @@ export * from './events.js';
 export * from './suppress.js';
 export * from './webhooks/index.js';
 export * from './domains/index.js';
+export * from './submit.js';
+export * from './smtp-auth.js';

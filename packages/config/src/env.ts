@@ -14,6 +14,12 @@ export const envSchema = z.object({
   DASHBOARD_PORT: port(PORTS.dashboard),
   GATEWAY_PORT: port(PORTS.gateway),
   WORKER_PORT: port(PORTS.worker),
+  /** STARTTLS submission (587 in production behind the port map). */
+  SMTP_SUBMISSION_PORT: port(PORTS.smtpSubmission),
+  /** Implicit TLS submission (465 in production). */
+  SMTP_TLS_PORT: port(PORTS.smtpTls),
+  SMTP_TLS_KEY_FILE: z.string().min(1).optional(),
+  SMTP_TLS_CERT_FILE: z.string().min(1).optional(),
   DATABASE_URL: z
     .string()
     .url()

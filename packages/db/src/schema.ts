@@ -279,6 +279,7 @@ export const auditLogs = pgTable(
 
 /** Tables protected by org-id RLS (organizations is special-cased by id). */
 export const TENANT_TABLES = [
+  'smtp_credentials',
   'domains',
   'domain_dns_records',
   'suppressions',
@@ -633,6 +634,35 @@ export const domainDnsRecords = pgTable(
       name: 'domain_dns_records_org_domain_fk',
     }).onDelete('cascade'),
     uniqueIndex('domain_dns_records_purpose_uq').on(t.domainId, t.purpose),
+  ],
+);
+
+export const smtpCredentials = pgTable(
+  'smtp_credentials',
+  {
+    id: id(),
+    organizationId: uuid('organization_id').notNull(),
+    projectId: uuid('project_id').notNull(),
+    environmentId: uuid('environment_id').notNull(),
+    name: text('name').notNull(),
+    /** Public login name, `smtp_<12 hex>`; globally unique so the gateway can find it before any tenant is known. */
+    username: text('username').notNull(),
+    /** HMAC-SHA256(pepper, password) of a 256-bit random password that is shown once. */
+    passwordHash: bytea('password_hash').notNull(),
+    lastUsedAt: timestamp('last_used_at', { withTimezone: true }),
+    expiresAt: timestamp('expires_at', { withTimezone: true }),
+    revokedAt: timestamp('revoked_at', { withTimezone: true }),
+    createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.organizationId, t.environmentId],
+      foreignColumns: [environments.organizationId, environments.id],
+      name: 'smtp_credentials_org_env_fk',
+    }).onDelete('cascade'),
+    uniqueIndex('smtp_credentials_username_uq').on(t.username),
+    index('smtp_credentials_env_idx').on(t.environmentId),
   ],
 );
 
