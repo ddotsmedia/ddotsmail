@@ -417,6 +417,13 @@ function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
 export class PublicPlatformController {
   constructor(@Inject(ADMIN_OPTS) private readonly opts: AdminOpts) {}
 
+  /** Whether account emails can be delivered (a sending provider is configured). */
+  @Get('status')
+  @Public()
+  status() {
+    return { data: { emailDelivery: this.opts.providers.some((p) => p.configured) } };
+  }
+
   @Get('announcement')
   @Public()
   async announcement() {

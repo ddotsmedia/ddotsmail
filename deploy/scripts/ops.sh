@@ -398,17 +398,25 @@ use-root)
   ;;
 
 verify-first)
-  # Bootstrap only: while no sending provider exists, lets the very first account finish sign-up. It marks that account's
-  # email as verified ONLY when exactly one account exists in the whole database. With two or more accounts it refuses.
+  # Bootstrap only: while no sending provider can deliver the first verification email, lets the very first account
+  # finish sign-up. ONLY when exactly one account exists in the whole database it marks that account's email as
+  # verified and, while no platform admin exists yet, makes it the platform admin. With two or more accounts it refuses.
   need_env
   pg() { docker exec -e PGPASSWORD="$(val DB_OWNER_PASSWORD)" ddotmail-postgres psql -U ddotmail_owner -d ddotmail -tA -v ON_ERROR_STOP=1 "$@"; }
   n="$(pg -c 'select count(*) from users')"
   echo "accounts in the database: $n"
   [ "$n" = 1 ] || { echo "refused: this step only works while exactly one account exists" >&2; exit 1; }
-  if [ "$(pg -c 'select email_verified from users')" = t ]; then echo "the account is already verified"; exit 0; fi
-  pg -c "update users set email_verified = true, updated_at = now() where (select count(*) from users) = 1" >/dev/null
   mask="$(pg -c "select left(split_part(email,'@',1),1) || '***@' || left(split_part(email,'@',2),1) || '***' from users")"
-  echo "verified the only account: $mask"
+  if [ "$(pg -c 'select email_verified from users')" = t ]; then echo "the account is already verified"; else
+    pg -c "update users set email_verified = true, updated_at = now() where (select count(*) from users) = 1" >/dev/null
+    echo "verified the only account: $mask"
+  fi
+  if [ "$(pg -c "select count(*) from information_schema.columns where table_name = 'users' and column_name = 'is_platform_admin'")" = 1 ] \
+     && [ "$(pg -c 'select count(*) from users where is_platform_admin')" = 0 ]; then
+    pg -c "update users set is_platform_admin = true, updated_at = now() where (select count(*) from users) = 1" >/dev/null
+    pg -c "insert into audit_logs (id, actor_type, action, target_type, target_id, metadata) select gen_random_uuid(), 'system', 'admin.user.platform_admin_granted', 'user', id::text, '{\"via\":\"ops verify-first\"}' from users" >/dev/null
+    echo "made it the platform admin: $mask (set up two-factor at /account/security, then open /admin)"
+  fi
   ;;
 
 admin-first)
