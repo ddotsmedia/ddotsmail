@@ -15,12 +15,16 @@ export type Tenant = {
     endpointId: string;
     suppressionId: string;
     domainId: string;
+    credentialId: string;
   };
   token: string;
 };
 
 /** Sample bodies for write routes, keyed "METHOD /path". A missing entry fails the suite on purpose. */
 export const SAMPLE_BODIES: Record<string, object> = {
+  'POST /v1/orgs/:orgId/projects/:projectId/environments/:environmentId/smtp-credentials': {
+    name: 'sample',
+  },
   'POST /v1/orgs/:orgId/projects/:projectId/domains': { name: 'sample-new.example.org' },
   'POST /v1/orgs/:orgId/projects/:projectId/domains/:domainId/verify': {},
   'POST /v1/domains/:domainId/verify': {},
@@ -80,6 +84,9 @@ export async function seedTenant(t: TestApp, label: string): Promise<Tenant> {
       name: `${label}-sample.example.com`,
     })
   ).body.data.id as string;
+  const credentialId = (
+    await t.req(cookie, 'POST', `${envBase}/smtp-credentials`, { name: 'smtp' })
+  ).body.data.id as string;
   const suppressionId = (
     await t.req(cookie, 'POST', `/v1/orgs/${orgId}/suppressions`, {
       address: `blocked@${label}.example.com`,
@@ -97,6 +104,7 @@ export async function seedTenant(t: TestApp, label: string): Promise<Tenant> {
       endpointId,
       suppressionId,
       domainId,
+      credentialId,
     },
     token: key.body.data.token,
   };
@@ -177,7 +185,7 @@ function safeJson(s: string): unknown {
 
 async function snapshot(t: TestApp, b: Tenant): Promise<Json> {
   const org = b.ids.orgId;
-  const [projects, envs, keys, audit, hooks, sups, doms] = await Promise.all([
+  const [projects, envs, keys, audit, hooks, sups, doms, creds] = await Promise.all([
     t.db.admin.select().from(schema.projects).where(eq(schema.projects.organizationId, org)),
     t.db.admin
       .select()
@@ -203,6 +211,10 @@ async function snapshot(t: TestApp, b: Tenant): Promise<Json> {
       .select({ id: schema.domains.id, status: schema.domains.status, d: schema.domains.deletedAt })
       .from(schema.domains)
       .where(eq(schema.domains.organizationId, org)),
+    t.db.admin
+      .select({ id: schema.smtpCredentials.id, r: schema.smtpCredentials.revokedAt })
+      .from(schema.smtpCredentials)
+      .where(eq(schema.smtpCredentials.organizationId, org)),
   ]);
-  return { projects, envs, keys, audit, hooks, sups, doms };
+  return { projects, envs, keys, audit, hooks, sups, doms, creds };
 }

@@ -46,3 +46,7 @@ Versions: latest stable; TS 7 / NestJS 12 fall back to TS 6 / NestJS 11 only if 
 - T6.2 sonnet: done. checkDomain with injectable resolver (inconclusive lookups never flip status, 72h give-up, 6h verified recheck), worker recheck loop. Real DNS not exercised (needs a domain you control; queued manual item).
 - T6.3 sonnet: done. Send gate on verified domain/subdomain of the project, one org per verified name (unique index + checker). docs/security/m6-review.md (L19-L23).
 - M6 COMPLETE. 14 turbo tasks green (engine 126, api 84). One timing flake in chaos.test.ts under full parallel load, passed on reruns (L23).
+- T7.1 sonnet: done. apps/gateway SMTP: STARTTLS (587-style) + implicit TLS (465-style) listeners, AUTH PLAIN/LOGIN only after TLS, credential lookup via SECURITY DEFINER fn, MAIL FROM/header domain checks, limits, MIME -> same submitEmail as the API (moved to packages/engine). Dev ports SMTP_SUBMISSION_PORT 4504, SMTP_TLS_PORT 4505; TLS key/cert files required (SMTP_TLS_KEY_FILE/CERT_FILE).
+- T7.2 sonnet: done. smtp_credentials (RLS), create/list/revoke API (apikey permissions, password shown once), dashboard: SMTP section on the environment page, project domains page with DNS records and Check now.
+- T7.3 sonnet: done. Relay, plaintext-AUTH, brute-force, spoofing, injection, malformed MIME, limits, idle and connection-cap tests (15 gateway tests). docs/security/m7-review.md (L24-L30). Real mail-client interop and the live TLS cert are queued manual items.
+- M7 COMPLETE.

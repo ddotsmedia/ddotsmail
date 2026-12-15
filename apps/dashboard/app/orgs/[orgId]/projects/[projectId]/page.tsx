@@ -38,6 +38,9 @@ export default function ProjectPage({
       </p>
       <h1>{project.data?.data.name ?? 'Project'}</h1>
       {(project.error || envs.error) && <p className="error">{project.error ?? envs.error}</p>}
+      <p>
+        <a href={`/orgs/${orgId}/projects/${projectId}/domains`}>Sending domains</a>
+      </p>
       <section>
         <h2>Environments</h2>
         <ul>

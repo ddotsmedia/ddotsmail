@@ -12,6 +12,7 @@ import { WebhooksController } from './webhooks/webhooks.controller.js';
 import { InboundWebhooksController } from './webhooks/inbound.controller.js';
 import { DomainsService } from './domains/domains.service.js';
 import { DomainsController, ApiDomainsController } from './domains/domains.controller.js';
+import { SmtpCredentialsController } from './keys/smtp-credentials.controller.js';
 import { SuppressionsController } from './webhooks/suppressions.controller.js';
 import { APP_FILTER } from '@nestjs/core';
 import { ProblemFilter } from './access/problem.filter.js';
@@ -31,6 +32,7 @@ export class AppModule {
         OrgsController,
         ProjectsController,
         KeysController,
+        SmtpCredentialsController,
         WhoamiController,
         AuditController,
         EmailsController,

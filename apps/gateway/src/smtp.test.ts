@@ -340,3 +340,54 @@ describe('SMTP submission', () => {
     expect(r!.state).toBe('suppressed');
   });
 });
+
+describe('connection abuse', () => {
+  it('caps concurrent connections per IP and releases them on close', async () => {
+    const small = createSmtpServer({
+      db: t.app,
+      pepper: PEPPER,
+      tls,
+      implicitTls: false,
+      limits: { maxConnectionsPerIp: 2 },
+    });
+    const port = await listen(small);
+    const open = () =>
+      new Promise<string>((resolve) => {
+        const s = connect(port, '127.0.0.1');
+        s.setEncoding('utf8');
+        s.once('data', (d: string) => resolve(d));
+        sockets.push(s);
+      });
+    const sockets: ReturnType<typeof connect>[] = [];
+    const a = await open();
+    const b = await open();
+    const c = await open();
+    expect(a).toMatch(/^220/);
+    expect(b).toMatch(/^220/);
+    expect(c).toMatch(/^421/);
+    sockets.forEach((s) => s.destroy());
+    await new Promise((r) => setTimeout(r, 200));
+    expect(await open()).toMatch(/^220/);
+    sockets.forEach((s) => s.destroy());
+    await new Promise((r) => small.close(() => r(null)));
+  });
+
+  it('drops idle connections', async () => {
+    const quick = createSmtpServer({
+      db: t.app,
+      pepper: PEPPER,
+      tls,
+      implicitTls: false,
+      limits: { socketTimeoutMs: 300 },
+    });
+    const port = await listen(quick);
+    const closed = await new Promise<boolean>((resolve) => {
+      const s = connect(port, '127.0.0.1');
+      s.resume();
+      s.on('close', () => resolve(true));
+      setTimeout(() => resolve(false), 3000);
+    });
+    expect(closed).toBe(true);
+    await new Promise((r) => quick.close(() => r(null)));
+  });
+});

@@ -13,6 +13,91 @@ type Key = {
 };
 const SCOPES = ['emails:send', 'emails:read', 'domains:read', 'domains:write', 'webhooks:write'];
 
+type SmtpCred = { id: string; name: string; username: string; revokedAt: string | null };
+
+function SmtpSection({ base }: { base: string }) {
+  const creds = useApi<{ data: SmtpCred[] }>(base);
+  const [name, setName] = useState('');
+  const [secret, setSecret] = useState<{ username: string; password: string } | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  async function create(e: FormEvent) {
+    e.preventDefault();
+    setErr(null);
+    try {
+      const r = await api<{ data: { username: string; password: string } }>(base, {
+        method: 'POST',
+        body: { name },
+      });
+      setSecret(r.data);
+      setName('');
+      await creds.reload();
+    } catch (x) {
+      setErr((x as Error).message);
+    }
+  }
+  return (
+    <section>
+      <h2>SMTP credentials</h2>
+      <p>
+        Connect with TLS (STARTTLS on 587 or implicit TLS on 465). The From domain must be a
+        verified domain of this project.
+      </p>
+      {secret && (
+        <div>
+          <strong>Copy the password now. It will not be shown again.</strong>
+          <p className="token" data-testid="new-smtp">
+            {secret.username} / {secret.password}
+          </p>
+          <button className="secondary" onClick={() => setSecret(null)}>
+            I have copied it
+          </button>
+        </div>
+      )}
+      <table>
+        <tbody>
+          {creds.data?.data.map((c) => (
+            <tr key={c.id}>
+              <td>{c.name}</td>
+              <td>
+                <code>{c.username}</code>
+              </td>
+              <td>{c.revokedAt ? 'revoked' : 'active'}</td>
+              <td>
+                {!c.revokedAt && (
+                  <button
+                    className="secondary"
+                    onClick={async () => {
+                      await api(`${base}/${c.id}`, { method: 'DELETE' });
+                      await creds.reload();
+                    }}
+                  >
+                    Revoke
+                  </button>
+                )}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <form onSubmit={create}>
+        <input
+          name="smtp-name"
+          placeholder="Name"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          required
+        />
+        <button type="submit">Create SMTP credential</button>
+        {err && (
+          <p className="error" role="alert">
+            {err}
+          </p>
+        )}
+      </form>
+    </section>
+  );
+}
+
 export default function EnvironmentPage({
   params,
 }: {
@@ -132,6 +217,7 @@ export default function EnvironmentPage({
           )}
         </form>
       </section>
+      <SmtpSection base={`${base.replace(/\/keys$/, '')}/smtp-credentials`} />
     </>
   );
 }
