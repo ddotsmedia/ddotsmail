@@ -1,4 +1,4 @@
-import { Module, type DynamicModule } from '@nestjs/common';
+import { Module, type DynamicModule, type Type } from '@nestjs/common';
 import { HealthModule } from './health.module.js';
 import { APP_GUARD } from '@nestjs/core';
 import { AccessGuard } from './access/access.guard.js';
@@ -14,7 +14,7 @@ import { AuthModule, type AuthModuleOptions } from './auth/auth.module.js';
 
 @Module({})
 export class AppModule {
-  static register(auth: AuthModuleOptions): DynamicModule {
+  static register(auth: AuthModuleOptions, extraControllers: Type[] = []): DynamicModule {
     return {
       module: AppModule,
       imports: [HealthModule, AuthModule.register(auth)],
@@ -24,6 +24,7 @@ export class AppModule {
         KeysController,
         WhoamiController,
         AuditController,
+        ...extraControllers,
       ],
       providers: [
         { provide: APP_GUARD, useClass: AccessGuard },

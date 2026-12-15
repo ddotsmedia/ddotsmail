@@ -1,4 +1,5 @@
 import 'reflect-metadata';
+import type { Type } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 import { eq, schema } from '@ddotmail/db';
@@ -28,7 +29,14 @@ export type TestApp = {
 };
 
 /** Boots the real app against a throwaway Postgres; mail is captured, never sent. */
-export async function createTestApp(): Promise<TestApp> {
+export type TestAppOptions = {
+  /** Which Postgres role the app connects as. 'admin' bypasses RLS (used to prove app-level scoping alone holds). */
+  dbRole?: 'app' | 'admin';
+  /** Extra controllers (used to plant a deliberately leaky route in the isolation meta-test). */
+  extraControllers?: Type[];
+};
+
+export async function createTestApp(opts: TestAppOptions = {}): Promise<TestApp> {
   const db = await createTestDb();
   const mails: TestApp['mails'] = [];
   const mailer: AuthMailer = {
@@ -41,14 +49,17 @@ export async function createTestApp(): Promise<TestApp> {
   };
   const mod = await Test.createTestingModule({
     imports: [
-      AppModule.register({
-        db: db.app,
-        mailer,
-        secret: 'test-secret-test-secret-test-secret-123',
-        baseURL: 'http://localhost:4500',
-        trustedOrigins: ['http://localhost:4501'],
-        production: false,
-      }),
+      AppModule.register(
+        {
+          db: opts.dbRole === 'admin' ? db.admin : db.app,
+          mailer,
+          secret: 'test-secret-test-secret-test-secret-123',
+          baseURL: 'http://localhost:4500',
+          trustedOrigins: ['http://localhost:4501'],
+          production: false,
+        },
+        opts.extraControllers,
+      ),
     ],
   }).compile();
   const app = mod.createNestApplication<NestFastifyApplication>(new FastifyAdapter());

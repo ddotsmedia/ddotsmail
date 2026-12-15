@@ -97,18 +97,24 @@ export class ProjectsController {
   @Get(':projectId/environments')
   @RequirePermission('environment:read')
   async environments(@CurrentOrgUser() u: OrgUser, @Param('projectId') projectId: string) {
-    const rows = await withTenant(this.db, this.ctx(u), (tx) =>
-      tx
+    const pid = uuidOr404(projectId);
+    return withTenant(this.db, this.ctx(u), async (tx) => {
+      const [p] = await tx
+        .select({ id: schema.projects.id })
+        .from(schema.projects)
+        .where(and(eq(schema.projects.organizationId, u.orgId), eq(schema.projects.id, pid)));
+      if (!p) throw new NotFoundException();
+      const rows = await tx
         .select()
         .from(schema.environments)
         .where(
           and(
             eq(schema.environments.organizationId, u.orgId),
-            eq(schema.environments.projectId, uuidOr404(projectId)),
+            eq(schema.environments.projectId, pid),
           ),
-        ),
-    );
-    return { data: rows };
+        );
+      return { data: rows };
+    });
   }
 
   @Post(':projectId/environments')
