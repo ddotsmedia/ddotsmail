@@ -91,3 +91,4 @@ Versions: latest stable; TS 7 / NestJS 12 fall back to TS 6 / NestJS 11 only if 
 - vps-account workflow (verify-first): verifies the only account while no mail provider exists; refuses with 2+ accounts (PR 21)
 - vps-status 'diag': read-only routing diagnosis (abh.best catch-all, SNI tests, public resolvers) (PR 20)
 - Public landing page at / (hero, features, code sample, pricing, CTA, footer); app pages moved to an (app) route group, URLs unchanged; /sign-in?mode=sign-up opens sign-up. Dashboard lint/typecheck/test/build pass. No nginx change needed (root already proxies to the dashboard).
+- Public pages (thread: pages from similar sites): features, pricing (compare + FAQ, no invented prices), changelog, status (live API readyz), about, contact (CONTACT_EMAIL, default support@<base>), security, draft legal templates (privacy, terms, AUP), sitemap.xml, robots.txt; shared site header/footer. Dashboard tests 12 pass.
