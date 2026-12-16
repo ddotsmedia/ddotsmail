@@ -103,3 +103,4 @@ Versions: latest stable; TS 7 / NestJS 12 fall back to TS 6 / NestJS 11 only if 
 - Guides hub (/guides: curl, Node, Python, PHP, SMTP quickstarts, SPF/DKIM/DMARC, deliverability basics) — Sonnet, tests+typecheck+build pass.
 - Admin access (Opus session): top bar shows an "Admin" link only for platform admins (GET /v1/me/admin), /admin explains "No admin access" instead of a bare Not found, guard and endpoint share adminStatus(). api 152 pass, dashboard e2e 6/6, lint/typecheck/build pass.
 - Admin user actions (Opus session): "Mark email verified" (POST /v1/admin/users/:id/verify-email, reason required, audited) for addresses with no mailbox yet; make/remove admin already existed and self-demotion is refused, so the last admin cannot be removed. api 153 pass, lint/typecheck/format pass.
+- 2026-12-16: admin 2FA now optional by default (ADMIN_REQUIRE_2FA default false); lint/typecheck/config tests pass, API DB tests not run (no DB).

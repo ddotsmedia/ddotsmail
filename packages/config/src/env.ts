@@ -78,7 +78,7 @@ export const envSchema = z.object({
   /** Comma-separated verified emails that are platform admins (bootstrap; no DB flag needed). */
   PLATFORM_ADMIN_EMAILS: z.string().optional(),
   /** Platform admins must have TOTP 2FA (default true). Only set false on a local dev machine. */
-  ADMIN_REQUIRE_2FA: z.enum(['true', 'false']).default('true'),
+  ADMIN_REQUIRE_2FA: z.enum(['true', 'false']).default('false'),
   /** Social login. A provider's button appears only when both its client id and secret are set. */
   GOOGLE_CLIENT_ID: z.string().min(1).optional(),
   GOOGLE_CLIENT_SECRET: z.string().min(1).optional(),

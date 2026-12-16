@@ -72,7 +72,7 @@ MICROSOFT_CLIENT_ID=     MICROSOFT_CLIENT_SECRET=     MICROSOFT_TENANT_ID=common
   matches the account's email, and the account's own email is already verified. Otherwise sign-in is
   refused with a message (no automatic merge). This blocks takeover through an unverified address.
 - **2FA**: a social sign-in never skips TOTP. Accounts with 2FA get the authenticator prompt after the
-  provider step, and platform admins still need 2FA (`ADMIN_REQUIRE_2FA`). A social-only user can set up
+  provider step, and platform admin 2FA is optional by default (set `ADMIN_REQUIRE_2FA=true` to require it). A social-only user can set up
   2FA from Account security without a password.
 - **Sign-up switch**: new social accounts follow the same switch as email sign-up (admin panel and
   `SIGNUP_ENABLED`). Existing users can still sign in. Disabled accounts cannot sign in.
