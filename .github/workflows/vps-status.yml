@@ -11,7 +11,8 @@ on:
         type: choice
         required: false
         default: status
-        options: [status, images, images-clean-dry, images-clean-apply, netcheck, sites, diag, mailcheck]
+        options:
+          [status, images, images-clean-dry, images-clean-apply, netcheck, sites, diag, mailcheck]
 
 permissions:
   contents: read

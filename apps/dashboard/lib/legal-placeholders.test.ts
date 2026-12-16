@@ -9,7 +9,9 @@ describe('legal pages', () => {
     // Bracketed placeholders such as [legal entity name] may only ship under the draft banner.
     const placeholders = [...src.matchAll(/\[[A-Za-z][^\]\n]*\]/g)]
       .map((m) => m[0])
-      .filter((p) => !/^\[(date|key)\]$/.test(p) && !p.includes('Props') && !p.includes('Metadata'));
+      .filter(
+        (p) => !/^\[(date|key)\]$/.test(p) && !p.includes('Props') && !p.includes('Metadata'),
+      );
     it(`${dir}: placeholders only appear under the draft notice`, () => {
       if (placeholders.length) expect(src).toContain('<LegalDraftNotice />');
     });
