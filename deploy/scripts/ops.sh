@@ -2,7 +2,7 @@
 # Server-side operations behind the GitHub Actions workflows. Only touches the `ddotmail` compose project, files named
 # ddotmail-* and certbot lineages ddotmail-*. It never cleans up images, never removes volumes, never overwrites an
 # existing .env or another site's file, and never prints a secret (an Actions log of a public repository is public).
-# Usage: ops.sh status | netcheck | sites | logs <service> | install <tag> | nginx-http | certs | nginx-ssl | nginx-root | use-root | diag | mailcheck | dkim-init | bounce-open | bounce-close | verify-first | smtp-open | smtp-close
+# Usage: ops.sh status | images | netcheck | sites | logs <service> | install <tag> | nginx-http | certs | nginx-ssl | nginx-root | use-root | diag | mailcheck | dkim-init | bounce-open | bounce-close | verify-first | smtp-open | smtp-close
 set -euo pipefail
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$root"
@@ -134,6 +134,21 @@ status)
   echo "== dns (from this host)"
   dom="$domain_default"; [ -f deploy/.env ] && dom="$(domain)"
   for h in api app docs smtp; do echo "$h.$dom: $(getent hosts "$h.$dom" 2>/dev/null | awk '{print $1}')"; done
+  ;;
+
+images)
+  # Read-only: DdotsMail images, containers, volumes and network on this host, plus disk use. Never removes anything.
+  echo "== disk"; df -h / | tail -1
+  echo "== docker disk use (all projects, totals only)"; docker system df 2>/dev/null || true
+  echo "== our images: repository:tag, id, created, size (ddotmail* or ghcr.io/ddotsmedia)"
+  docker images --format '{{.Repository}}:{{.Tag}}\t{{.ID}}\t{{.CreatedAt}}\t{{.Size}}' | grep -E '^(ghcr\.io/ddotsmedia/|ddotmail)' || echo none
+  echo "== image ids used by any container (name, image, state)"
+  docker ps -a --format '{{.Names}}\t{{.Image}}\t{{.ImageID}}\t{{.Status}}' | grep -E 'ddotmail|ghcr\.io/ddotsmedia' || echo none
+  echo "== images labelled project=ddotmail (includes base images such as postgres, redis)"
+  docker images --filter label=project=ddotmail --format '{{.Repository}}:{{.Tag}}\t{{.ID}}\t{{.Size}}' || true
+  echo "== ddotmail volumes (size)"; docker system df -v 2>/dev/null | awk '/^Local Volumes space usage/{f=1;next} /^Build cache usage/{f=0} f && /^ddotmail/' || true
+  echo "== ddotmail networks"; docker network ls --format '{{.Name}}\t{{.Driver}}' | grep '^ddotmail' || echo none
+  echo "== release"; [ -f deploy/.env ] && echo "TAG=$(val TAG)" || echo "no deploy/.env"
   ;;
 
 sites)

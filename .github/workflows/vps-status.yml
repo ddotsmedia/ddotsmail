@@ -11,7 +11,7 @@ on:
         type: choice
         required: false
         default: status
-        options: [status, netcheck, sites, diag, mailcheck]
+        options: [status, images, netcheck, sites, diag, mailcheck]
 
 permissions:
   contents: read
