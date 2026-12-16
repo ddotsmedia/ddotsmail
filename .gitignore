@@ -16,3 +16,5 @@ playwright-report/
 dev-certs/
 dump.rdb
 *.rdb
+__pycache__/
+*.pyc

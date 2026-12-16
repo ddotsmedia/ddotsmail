@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useState, type FormEvent } from 'react';
-import { api } from '../../../../lib/api';
+import { ApiError, api } from '../../../../lib/api';
 import { oauthErrorMessage } from '../../sign-in/sign-in-form';
 
 type Enable = { totpURI: string; backupCodes: string[] };
@@ -18,6 +18,10 @@ function SignInMethods() {
     try {
       setAccounts(await api<Account[]>('/auth/list-accounts'));
     } catch (x) {
+      if (x instanceof ApiError && x.status === 401) {
+        window.location.href = '/sign-in';
+        return;
+      }
       setErr((x as Error).message);
     }
   }
