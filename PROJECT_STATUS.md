@@ -105,3 +105,4 @@ Versions: latest stable; TS 7 / NestJS 12 fall back to TS 6 / NestJS 11 only if 
 - Admin user actions (Opus session): "Mark email verified" (POST /v1/admin/users/:id/verify-email, reason required, audited) for addresses with no mailbox yet; make/remove admin already existed and self-demotion is refused, so the last admin cannot be removed. api 153 pass, lint/typecheck/format pass.
 - 2026-12-16: admin 2FA now optional by default (ADMIN_REQUIRE_2FA default false); lint/typecheck/config tests pass, API DB tests not run (no DB).
 - vps-status `images` report (read-only): DdotsMail images with created dates, in-use containers, volumes, disk. Run status once first after merge so the VPS entry script learns the verb.
+- vps-status images-clean-dry / images-clean-apply: removes only fixed old DdotsMail tags v0.1.0-v0.1.11 (not in use); keeps v0.1.12/13; images report also lists saved image tarballs under /opt/ddotmail.
