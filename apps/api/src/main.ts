@@ -116,7 +116,7 @@ async function bootstrap() {
       resendWebhookSecret: env.RESEND_WEBHOOK_SECRET,
       adminDb,
       platformAdminEmails: platformAdminEmails(env),
-      adminRequire2fa: env.ADMIN_REQUIRE_2FA !== 'false',
+      adminRequire2fa: env.ADMIN_REQUIRE_2FA === 'true',
       queueCounts,
       providers: configuredProviders(env),
       oauth: configuredOAuth(env, env.DASHBOARD_PUBLIC_URL),
