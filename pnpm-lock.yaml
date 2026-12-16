@@ -50,6 +50,9 @@ importers:
       '@ddotmail/observability':
         specifier: workspace:*
         version: link:../../packages/observability
+      '@ddotmail/providers':
+        specifier: workspace:*
+        version: link:../../packages/providers
       '@ddotmail/shared':
         specifier: workspace:*
         version: link:../../packages/shared
@@ -203,6 +206,19 @@ importers:
       ioredis:
         specifier: ^6.2.0
         version: 6.2.0
+      smtp-server:
+        specifier: ^3.21.12
+        version: 3.21.12
+    devDependencies:
+      '@types/nodemailer':
+        specifier: ^8.0.2
+        version: 8.0.2
+      '@types/smtp-server':
+        specifier: ^3.5.13
+        version: 3.5.13
+      nodemailer:
+        specifier: ^10.6.7
+        version: 10.6.7
 
   packages/config:
     dependencies:

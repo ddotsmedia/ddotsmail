@@ -41,7 +41,7 @@ jobs:
           - {
               name: dashboard,
               file: apps/dashboard/Dockerfile,
-              args: '--build-arg API_INTERNAL_URL=http://ddotmail-api:4500',
+              args: '--build-arg API_INTERNAL_URL=http://ddotmail-api:4500 --build-arg DOCS_INTERNAL_URL=http://ddotmail-docs:8080',
             }
           - { name: docs, file: apps/docs/Dockerfile }
     steps:

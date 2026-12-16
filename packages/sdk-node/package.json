@@ -2,7 +2,7 @@
   "name": "@ddotmail/node",
   "version": "0.1.0",
   "private": true,
-  "description": "Node.js client for the DdotMail API",
+  "description": "Node.js client for the DdotsMail API",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",

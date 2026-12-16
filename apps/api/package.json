@@ -15,6 +15,7 @@
     "@ddotmail/db": "workspace:*",
     "@ddotmail/engine": "workspace:*",
     "@ddotmail/observability": "workspace:*",
+    "@ddotmail/providers": "workspace:*",
     "@ddotmail/shared": "workspace:*",
     "@nestjs/common": "12.6.3",
     "@nestjs/core": "12.6.3",

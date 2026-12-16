@@ -1,6 +1,7 @@
 name: vps-status
 
-# Read-only report for DdotMail on the VPS: disk, containers, ports, health, nginx files, certificates, DNS.
+# Read-only report for DdotsMail on the VPS: disk, containers, ports, health, nginx files, certificates, DNS.
+# Choose `mailcheck` for direct-delivery readiness (outbound 25, PTR, blocklists, public DNS records).
 # Choose `netcheck` to also test container networking and list the host firewall rules that mention our subnet.
 # Manual only. Output never contains secrets.
 on:
@@ -10,7 +11,7 @@ on:
         type: choice
         required: false
         default: status
-        options: [status, images, netcheck, sites, diag]
+        options: [status, images, netcheck, sites, diag, mailcheck]
 
 permissions:
   contents: read
@@ -28,3 +29,16 @@ jobs:
           user: ${{ secrets.VPS_USER }}
           key: ${{ secrets.VPS_SSH_KEY }}
           known_hosts: ${{ secrets.VPS_KNOWN_HOSTS }}
+      - name: Public DNS for direct delivery (from the runner, read-only)
+        if: ${{ always() && inputs.report == 'mailcheck' }}
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          DOMAIN: ddotsmail.com
+        run: |
+          ip="$(printf '%s' "$VPS_HOST" | tr -d '[:space:]')"
+          case "$ip" in *[!0-9.]*) ip="$(dig +short "$ip" A | tail -1)" ;; esac
+          q() { printf '%-34s %-5s %s\n' "$1" "$2" "$(dig +short +time=3 +tries=2 @1.1.1.1 "$1" "$2" | tr '\n' ' ')"; }
+          echo "== PTR of the server IP (public resolver)"; q "$(awk -F. '{print $4"."$3"."$2"."$1}' <<<"$ip").in-addr.arpa" PTR
+          echo "== records DdotsMail needs (empty = not published yet)"
+          q "$DOMAIN" MX; q "$DOMAIN" TXT; q "spf.$DOMAIN" TXT; q "_dmarc.$DOMAIN" TXT
+          q "mail.$DOMAIN" A; q "bounces.$DOMAIN" MX; q "bounces.$DOMAIN" TXT; q "ddotmail._domainkey.$DOMAIN" TXT

@@ -1,4 +1,4 @@
-# DdotMail — standing context
+# DdotsMail — standing context
 
 Resend-like email platform for Ddotsmedia. Repo: github.com/ddotsmedia/ddotsmail.
 

@@ -217,4 +217,49 @@ describe('send worker', () => {
     await expect(processMessage(d, m.messageId)).rejects.toThrow();
     expect(await sweepStuck(f.t.admin, { olderThanMs: 300_000, now })).toBe(0);
   });
+
+  it('applies per-recipient results: delivered, deferred, and a synchronous hard bounce that suppresses', async () => {
+    clock = Date.now();
+    const d = setup();
+    const m = await seedMessage(f.t.admin, f, {
+      to: ['ok@direct.example', 'later@direct.example', 'gone@direct.example'],
+    });
+    d.provider.script = [
+      {
+        outcome: 'ok',
+        providerMessageId: '<msg@x>',
+        perRecipient: {
+          'ok@direct.example': { outcome: 'ok', providerMessageId: '<msg@x>', delivered: true },
+          'later@direct.example': { outcome: 'transient', code: 'smtp_451' },
+          'gone@direct.example': {
+            outcome: 'permanent',
+            code: 'smtp_550',
+            hardBounce: true,
+            smtpStatus: '5.1.1',
+          },
+        },
+      },
+    ];
+    expect(await processMessage(d, m.messageId)).toBe('deferred');
+    const by = Object.fromEntries((await recipients(m.messageId)).map((r) => [r.address, r.state]));
+    expect(by).toEqual({
+      'ok@direct.example': 'delivered',
+      'later@direct.example': 'deferred',
+      'gone@direct.example': 'failed',
+    });
+    const evs = await events(m.messageId);
+    expect(evs.map((e) => e.type).sort()).toEqual(['deferred', 'delivered', 'failed', 'sent']);
+    expect(evs.find((e) => e.type === 'failed')!.payload).toMatchObject({
+      bounce_type: 'permanent',
+      smtp_status: '5.1.1',
+    });
+    const sup = await f.t.admin
+      .select()
+      .from(schema.suppressions)
+      .where(eq(schema.suppressions.organizationId, f.orgId));
+    expect(
+      sup.filter((s) => s.address.endsWith('@direct.example')).map((s) => [s.address, s.reason]),
+    ).toEqual([['gone@direct.example', 'hard_bounce']]);
+    expect(d.provider.last?.recipientIds?.['ok@direct.example']).toBeTruthy();
+  });
 });

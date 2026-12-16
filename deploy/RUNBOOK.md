@@ -1,12 +1,12 @@
-# DdotMail deployment and migration runbook
+# DdotsMail deployment and migration runbook
 
 **Status: written, not executed.** Nothing here has been run on the VPS. Every step marked **APPROVAL** needs the owner's explicit yes first (hard stop P3). The VPS (194.164.151.202) hosts 30+ live Docker projects, so every step is read-only first, then reversible, and nothing existing is touched.
 
 ## Ground rules
 
 - Always pass `-p ddotmail` and the files explicitly. Never run `docker compose down -v`, `docker system prune`, `ufw reset`, or `nginx` restart.
-- Host ports bind `127.0.0.1` inside 4500-4519 only. The only public ports DdotMail adds are 465 and 587.
-- The host's own Postgres and Redis belong to other apps. DdotMail uses its own containers on `ddotmail_net` (172.29.0.0/16).
+- Host ports bind `127.0.0.1` inside 4500-4519 only. The only public ports DdotsMail adds are 465 and 587.
+- The host's own Postgres and Redis belong to other apps. DdotsMail uses its own containers on `ddotmail_net` (172.29.0.0/16).
 - Log every host-affecting command, with its rollback line, in `PROJECT_STATUS.md`.
 
 Port map (host loopback to container): dashboard 4500 to 4501, API 4501 to 4500, docs 4502 to 8080, worker 4503, gateway health 4504 to 4502, Grafana 4510 and Prometheus 4511 (optional, later). Postgres and Redis publish nothing.
@@ -100,7 +100,27 @@ Never restart nginx and never edit another site's file. Rollback: delete the one
 
 ## 8. DNS (after the domain is bought)
 
-`A` records for `api`, `app`, `docs` and `smtp` to 194.164.151.202, **DNS only** (no CDN proxy for `smtp`). Then add each sending customer's SPF, DKIM and return-path records from the dashboard's Domains page. Optional: reverse DNS for the host to `smtp.<domain>` in the hosting panel.
+`A` records for `api`, `app`, `docs` and `smtp` to 194.164.151.202, **DNS only** (no CDN proxy for `smtp`). Then add each sending customer's SPF, DKIM and return-path records from the dashboard's Domains page. Reverse DNS for the host must be `mail.<domain>` for direct delivery (section 8b).
+
+## 8b. Direct delivery (no third-party provider)
+
+DdotsMail delivers mail itself: the worker looks up each recipient domain's MX, connects on port 25 with EHLO `MAIL_HOSTNAME` (default `mail.<domain>`), uses STARTTLS when offered, DKIM-signs with the sending domain's key, and sets a signed per-recipient Return-Path at `BOUNCE_DOMAIN` (default `bounces.<domain>`). Provider keys (Resend, SES, SendGrid, SMTP relay) are optional fallbacks only. Set `DIRECT_DELIVERY=false` to turn it off.
+
+Checks and setup, all through GitHub Actions:
+
+1. `vps-status` report `mailcheck` (read-only): outbound 25, PTR, blocklists, public DNS records.
+2. At the hosting provider (IONOS for 194.164.151.202): ask for outbound port 25 to be unblocked, and set reverse DNS (PTR) of the IP to `mail.<domain>`.
+3. `vps-smtp` (or `vps-mail`) action `dkim-init` (YES): creates the key once in the `ddotmail_dkim` volume and prints the `ddotmail._domainkey.<domain>` TXT record for the platform's own mail (account emails).
+4. DNS for the platform domain:
+   - `mail.<domain>` A 194.164.151.202 (must match the PTR)
+   - `spf.<domain>` TXT `v=spf1 ip4:194.164.151.202 -all` (customer domains include it)
+   - `<domain>` TXT `v=spf1 ip4:194.164.151.202 include:<mailbox host> -all`
+   - `bounces.<domain>` MX 10 `mail.<domain>` and TXT `v=spf1 ip4:194.164.151.202 -all`
+   - `_dmarc.<domain>` TXT `v=DMARC1; p=quarantine; rua=mailto:dmarc@<domain>; adkim=s; aspf=r`
+   - `ddotmail._domainkey.<domain>` TXT from step 3
+   - `<domain>` MX of a mailbox host for `support@`, `dmarc@` (DdotsMail does not host mailboxes)
+5. **APPROVAL**: `vps-smtp` action `bounce-open` adds `ufw allow 25/tcp comment 'ddotmail bounces'` and publishes the worker's bounce listener on 25 (`compose.bounce-public.yml`). It refuses if anything else listens on 25. Rollback: `bounce-close`. Without it, synchronous rejections are still recorded and suppressed; only later bounce emails and complaints are missed.
+6. Warm up: new IPs get throttled; per-domain caps are built in (`DIRECT_PER_DOMAIN_PER_MINUTE`, tighter for Gmail/Outlook/Yahoo/iCloud). Register the IP with Google Postmaster Tools and Microsoft SNDS/JMRP, and Yahoo CFL with `fbl@bounces.<domain>`.
 
 ## 9. SMTP gateway (public ports)
 
@@ -133,14 +153,14 @@ Check row counts and the migration table, then switch by changing the database n
 
 ## Images and disk (read before every release)
 
-The VPS has about 45 GB free and serves 30+ other projects, so DdotMail keeps its footprint small and never cleans globally.
+The VPS has about 45 GB free and serves 30+ other projects, so DdotsMail keeps its footprint small and never cleans globally.
 
 - **Three images, one shared dependency tree.** `ddotmail-server` runs the API, worker, gateway and migrations (only the command differs, so the host stores one copy), `ddotmail-dashboard` is the Next.js standalone build, and `ddotmail-docs` is static files on unprivileged nginx. All use `node:26-alpine` or alpine nginx, multi-stage builds, production-only dependencies pruned of test and build tooling, no sources, no source maps, no type declarations, and a `project=ddotmail` label.
 - **Size budgets** live in `deploy/docker/budgets.json` (300 MB server and dashboard, 80 MB docs, uncompressed). CI (`images.yml`) builds each image, fails over budget and prints the sizes in the job summary. A local measurement of the pruned server dependency tree was about 56 MB before the base image.
 - **Built in CI, pulled here.** Nothing is built on the VPS. Pushing to GHCR is a manual workflow run with `push=true` after approval. `deploy/compose.build.yml` is only for building on another machine.
 - **Logs** rotate in Docker (10 MB x 3 per container).
 - **Disk check:** `bash deploy/scripts/disk-check.sh` before and after each release (alert at 85%). Read-only.
-- **Cleanup:** `bash deploy/scripts/cleanup-images.sh` shows what would be removed; `--apply` removes only DdotMail-labelled images that no container uses, keeping the newest two tags (current and previous, so rollback needs no pull). **Never run `docker system prune`, `docker image prune -a` without the label filter, or `docker volume prune` on this host.**
+- **Cleanup:** `bash deploy/scripts/cleanup-images.sh` shows what would be removed; `--apply` removes only DdotsMail-labelled images that no container uses, keeping the newest two tags (current and previous, so rollback needs no pull). **Never run `docker system prune`, `docker image prune -a` without the label filter, or `docker volume prune` on this host.**
 - Postgres and Redis use the small alpine images; check their size with `docker image ls` after the first pull and note it in `PROJECT_STATUS.md`.
 
 ## Smoke checks after any deploy
@@ -181,3 +201,12 @@ Rollback: remove the `ddotmail-github-deploy` line from `/root/.ssh/authorized_k
 GitHub, repository Settings, Secrets and variables, Actions, new repository secrets: `VPS_HOST` (194.164.151.202), `VPS_USER` (root), `VPS_SSH_KEY` (the private key block including its BEGIN and END lines), `VPS_KNOWN_HOSTS` (the second line printed). Optional: Settings, Environments, `production-smtp`, Required reviewers, for an extra approval click before public ports open.
 
 Secrets generated by `vps-install` stay in `/opt/ddotmail/repo/deploy/.env` (mode 600) and are never printed. The only ones whose loss hurts are `AUTH_SECRET` (stored webhook secrets become unreadable) and the database passwords; the local backups hold the data, not the `.env`.
+
+## Platform admin panel
+
+The admin panel lives at `/admin` on the dashboard (same app, same sign-in). Access needs all of: a platform-admin account, a verified email and TOTP two-factor authentication (set up at `/account/security`). Everyone else gets "Not found".
+
+- First admin: after the deploy that includes the panel, run the **vps-admin** workflow once. It makes the oldest verified account an admin, and only while no admin exists. Further admins are granted from the panel (Users → Make platform admin). Alternatively list emails in `PLATFORM_ADMIN_EMAILS` in `deploy/.env`.
+- The forced-command script on the VPS (`/opt/ddotmail/deploy-entry.sh`) is a copy made at key setup. The `admin-first` action is new, so refresh that copy once with the same `curl` line as in the key setup above before running vps-admin.
+- The api container now gets `DATABASE_ADMIN_URL` (the existing `ddotmail_admin` role) for admin routes only. Without it the panel answers 503 and nothing else changes.
+- Every admin action is written to the audit log (actor type `admin`). Organization deletion is a soft delete that can be restored; user deletion is permanent and refused for sole organization owners.

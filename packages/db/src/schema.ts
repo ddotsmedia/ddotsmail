@@ -43,6 +43,9 @@ export const users = pgTable(
     image: text('image'),
     twoFactorEnabled: boolean('two_factor_enabled').notNull().default(false),
     isPlatformAdmin: boolean('is_platform_admin').notNull().default(false),
+    /** Set by a platform admin: the user cannot sign in and existing sessions are revoked. */
+    disabledAt: timestamp('disabled_at', { withTimezone: true }),
+    disabledReason: text('disabled_reason'),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -137,6 +140,12 @@ export const organizations = pgTable(
     suspensionReason: text('suspension_reason'),
     /** Skips new-account warm-up caps (platform admin decision). */
     warmupExempt: boolean('warmup_exempt').notNull().default(false),
+    /** Platform admin overrides (admin role only; a trigger blocks tenant writes). */
+    planOverrideId: uuid('plan_override_id'),
+    limitOverrides: jsonb('limit_overrides')
+      .$type<{ monthly_emails?: number; daily_emails?: number | null }>()
+      .notNull()
+      .default(sql`'{}'::jsonb`),
     deletedAt: timestamp('deleted_at', { withTimezone: true }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
@@ -864,3 +873,11 @@ export const abuseFlags = pgTable(
   },
   (t) => [index('abuse_flags_state_idx').on(t.state, t.createdAt)],
 );
+
+/** Platform-wide settings (signup switch, announcement). Admin role only. */
+export const platformSettings = pgTable('platform_settings', {
+  key: text('key').primaryKey(),
+  value: jsonb('value').$type<unknown>().notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedBy: uuid('updated_by'),
+});

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Deploys a published image tag of DdotMail on the VPS and rolls back to the previous tag when health checks fail.
+# Deploys a published image tag of DdotsMail on the VPS and rolls back to the previous tag when health checks fail.
 # Idempotent: re-running the same tag changes nothing. Touches only the `ddotmail` compose project.
 # Never cleans up images, never removes volumes, never edits another project, and changes only the TAG line of deploy/.env.
 # Usage: remote-deploy.sh <tag>
@@ -26,13 +26,16 @@ C() { docker compose -p ddotmail --env-file deploy/.env "${files[@]}" "$@"; }
 services=(api worker dashboard docs)
 docker inspect ddotmail-gateway >/dev/null 2>&1 && services+=(gateway)
 
-# In production the worker refuses to start without a sending provider, so it only runs once one is configured.
+# The worker delivers mail itself (direct delivery, the default). It stays stopped only when direct delivery is switched
+# off and no fallback provider is configured.
 val() { sed -n "s/^$1=//p" deploy/.env | head -1; }
-if [ -z "$(val RESEND_API_KEY)$(val SENDGRID_API_KEY)$(val SES_ACCESS_KEY_ID)$(val SMTP_RELAY_HOST)" ]; then
-  echo "no sending provider configured yet: the worker stays stopped (the API still accepts and queues mail)"
+if [ "$(val DIRECT_DELIVERY)" = false ] && [ -z "$(val RESEND_API_KEY)$(val SENDGRID_API_KEY)$(val SES_ACCESS_KEY_ID)$(val SMTP_RELAY_HOST)" ]; then
+  echo "direct delivery is off and no fallback provider is configured: the worker stays stopped (the API still queues mail)"
   kept=(); for s in "${services[@]}"; do [ "$s" = worker ] || kept+=("$s"); done; services=("${kept[@]}")
   NO_WORKER=1
 fi
+# Keep the public bounce listener if it is already open.
+if docker port ddotmail-worker 4506 2>/dev/null | grep -q ':25$'; then files+=(-f deploy/compose.bounce-public.yml); fi
 
 health() {
   for i in $(seq 1 30); do
@@ -59,10 +62,12 @@ if docker inspect ddotmail-postgres >/dev/null 2>&1; then
   C --profile migrate run --rm migrate   # expand-then-contract migrations only; a failure stops the release here
 fi
 
-C up -d "${services[@]}"
+# A failed `up` (for example a mount the host refuses) must not leave the stack stopped: fall through to the rollback.
+up_ok=1
+C up -d "${services[@]}" || { up_ok=0; echo "docker compose up failed for $tag" >&2; }
 [ -z "${NO_WORKER:-}" ] || C stop worker >/dev/null 2>&1 || true
 
-if health; then
+if [ "$up_ok" = 1 ] && health; then
   tmp="$(mktemp deploy/.env.XXXXXX)"
   chmod 600 "$tmp"
   sed "s/^TAG=.*/TAG=$tag/" deploy/.env > "$tmp"
@@ -76,7 +81,7 @@ C ps >&2 || true
 if [ -n "${prev:-}" ] && [ "$prev" != "$tag" ] && [ "$prev" != "local" ]; then
   echo "rolling back to $prev" >&2
   export TAG="$prev"
-  C up -d "${services[@]}"
+  C up -d "${services[@]}" || true
   if health; then echo "rolled back to $prev, healthy" >&2; else echo "ROLLBACK ALSO UNHEALTHY: needs a person" >&2; fi
 fi
 exit 1

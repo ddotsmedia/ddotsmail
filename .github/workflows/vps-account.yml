@@ -1,7 +1,8 @@
 name: vps-account
 
-# Bootstrap helper while no sending provider is configured: marks the very first account's email as verified, but only
-# while exactly one account exists (it refuses otherwise). The output masks the address. Manual only.
+# Bootstrap helper while no sending provider is configured: marks the very first account's email as verified and, while
+# no platform admin exists, makes it the platform admin. Only while exactly one account exists (it refuses otherwise).
+# The output masks the address. Manual only.
 on:
   workflow_dispatch:
 

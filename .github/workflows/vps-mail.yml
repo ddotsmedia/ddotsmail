@@ -1,0 +1,41 @@
+name: vps-mail
+
+# Direct delivery setup on the VPS.
+#   dkim-init     create the platform domain's DKIM key once (never replaced) and print the TXT record to publish
+#   bounce-open   open inbound port 25 (one UFW rule) for the receive-only bounce listener
+#   bounce-close  close it again
+# Manual only. Separate environment so it can have its own required reviewers.
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        type: choice
+        required: true
+        options: [dkim-init, bounce-open, bounce-close]
+      confirm:
+        description: 'Type YES to confirm'
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  mail:
+    if: inputs.confirm == 'YES'
+    runs-on: ubuntu-latest
+    environment: production-smtp
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/vps
+        with:
+          command: ${{ inputs.action }}
+          host: ${{ secrets.VPS_HOST }}
+          user: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          known_hosts: ${{ secrets.VPS_KNOWN_HOSTS }}

@@ -49,14 +49,59 @@ export type Entitlements = {
   dailyEmails: number | null;
   periodStart: Date;
   periodEnd: Date;
-  source: 'subscription' | 'free';
+  source: 'subscription' | 'free' | 'override';
+  /** True when a platform admin changed the monthly or daily limit for this organization. */
+  limitsOverridden: boolean;
 };
 
 const startOfUtcDay = (d: Date) =>
   new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
 
-/** Active subscription's plan and period, or the free plan on a calendar month. */
+/**
+ * The organization's entitlements: a platform-admin plan override wins over the active subscription,
+ * which wins over the free plan; per-organization limit overrides are applied last.
+ */
 export async function getEntitlements(tx: Tx, orgId: string, now: Date): Promise<Entitlements> {
+  const [org] = await tx
+    .select({
+      planOverrideId: schema.organizations.planOverrideId,
+      limitOverrides: schema.organizations.limitOverrides,
+    })
+    .from(schema.organizations)
+    .where(eq(schema.organizations.id, orgId));
+  const base = await planEntitlements(tx, orgId, now, org?.planOverrideId ?? null);
+  const o = org?.limitOverrides ?? {};
+  const overridden = o.monthly_emails !== undefined || o.daily_emails !== undefined;
+  return {
+    ...base,
+    includedEmails: o.monthly_emails ?? base.includedEmails,
+    dailyEmails: o.daily_emails !== undefined ? o.daily_emails : base.dailyEmails,
+    limitsOverridden: overridden,
+  };
+}
+
+const monthOf = (now: Date) => ({
+  periodStart: new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)),
+  periodEnd: new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1)),
+});
+
+async function planEntitlements(
+  tx: Tx,
+  orgId: string,
+  now: Date,
+  overridePlanId: string | null,
+): Promise<Omit<Entitlements, 'limitsOverridden'>> {
+  if (overridePlanId) {
+    const [p] = await tx.select().from(schema.plans).where(eq(schema.plans.id, overridePlanId));
+    if (p)
+      return {
+        planCode: p.code,
+        includedEmails: p.includedEmails,
+        dailyEmails: p.limits.daily_emails ?? null,
+        ...monthOf(now),
+        source: 'override',
+      };
+  }
   const [sub] = await tx
     .select({
       code: schema.plans.code,
@@ -87,8 +132,7 @@ export async function getEntitlements(tx: Tx, orgId: string, now: Date): Promise
     planCode: 'free',
     includedEmails: free?.includedEmails ?? 3000,
     dailyEmails: free?.limits.daily_emails ?? 100,
-    periodStart: new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)),
-    periodEnd: new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1)),
+    ...monthOf(now),
     source: 'free',
   };
 }

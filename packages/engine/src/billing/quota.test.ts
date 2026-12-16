@@ -6,6 +6,7 @@ import {
   QuotaExceededError,
   WARMUP_STEPS,
   assertCanSend,
+  getEntitlements,
   warmupCap,
 } from './quota.js';
 import { FakeBillingProvider, applyBillingEvent, beginSubscription } from './apply.js';
@@ -139,6 +140,49 @@ describe('assertCanSend', () => {
     });
     await seedRecipients(500, NOW, sb);
     await expect(check(100)).resolves.toBeUndefined();
+  });
+
+  it('admin limit overrides replace the plan limits', async () => {
+    await setAge(60);
+    await clear();
+    const setOverrides = (o: { monthly_emails?: number; daily_emails?: number | null }) =>
+      f.t.admin
+        .update(schema.organizations)
+        .set({ limitOverrides: o })
+        .where(eq(schema.organizations.id, f.orgId));
+    await seedRecipients(150, NOW);
+    // free plan daily cap is 100: blocked
+    await expect(check(1)).rejects.toBeInstanceOf(QuotaExceededError);
+    await setOverrides({ daily_emails: null });
+    await expect(check(1)).resolves.toBeUndefined();
+    await setOverrides({ daily_emails: 200 });
+    await expect(check(50)).resolves.toBeUndefined();
+    await expect(check(51)).rejects.toBeInstanceOf(QuotaExceededError);
+    await setOverrides({ monthly_emails: 160, daily_emails: null });
+    const e = (await check(11).catch((x: unknown) => x)) as QuotaExceededError;
+    expect(e.scope).toBe('monthly');
+    expect(e.limit).toBe(160);
+    const ent = await f.t.admin.transaction((tx) => getEntitlements(tx, f.orgId, NOW));
+    expect(ent.limitsOverridden).toBe(true);
+    await setOverrides({});
+  });
+
+  it('an admin plan override wins over the free plan', async () => {
+    await setAge(60);
+    await clear();
+    const [pro] = await f.t.admin.select().from(schema.plans).where(eq(schema.plans.code, 'pro'));
+    await f.t.admin
+      .update(schema.organizations)
+      .set({ planOverrideId: pro!.id })
+      .where(eq(schema.organizations.id, f.orgId));
+    const ent = await f.t.admin.transaction((tx) => getEntitlements(tx, f.orgId, NOW));
+    expect(ent).toMatchObject({ planCode: 'pro', source: 'override', includedEmails: 50000 });
+    await seedRecipients(150, NOW);
+    await expect(check(10)).resolves.toBeUndefined();
+    await f.t.admin
+      .update(schema.organizations)
+      .set({ planOverrideId: null })
+      .where(eq(schema.organizations.id, f.orgId));
   });
 
   it('suspended orgs are rejected', async () => {

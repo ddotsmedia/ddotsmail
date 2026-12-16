@@ -15,7 +15,11 @@ import { DomainsController, ApiDomainsController } from './domains/domains.contr
 import { SmtpCredentialsController } from './keys/smtp-credentials.controller.js';
 import { TemplatesService } from './templates/templates.service.js';
 import { TemplatesController, ApiTemplatesController } from './templates/templates.controller.js';
-import { OrgUsageController, ApiUsageController } from './usage/usage.controller.js';
+import {
+  OrgUsageController,
+  OrgPlanController,
+  ApiUsageController,
+} from './usage/usage.controller.js';
 import { LogsController } from './logs/logs.controller.js';
 import { SuppressionsController } from './webhooks/suppressions.controller.js';
 import { APP_FILTER } from '@nestjs/core';
@@ -25,6 +29,17 @@ import { RouteRegistry } from './access/route-registry.js';
 import { OrgsController } from './orgs/orgs.controller.js';
 import { ProjectsController } from './orgs/projects.controller.js';
 import { AuthModule, type AuthModuleOptions } from './auth/auth.module.js';
+import { AdminOrgsController, AdminUsersController } from './admin/tenants.controller.js';
+import {
+  AdminAbuseController,
+  AdminApiKeysController,
+  AdminDeliverabilityController,
+  AdminDomainsController,
+  AdminEmailsController,
+  AdminWebhooksController,
+} from './admin/resources.controller.js';
+import { AdminPlatformController, PublicPlatformController } from './admin/platform.controller.js';
+import { MeAdminController } from './admin/me.controller.js';
 
 @Module({})
 export class AppModule {
@@ -46,10 +61,22 @@ export class AppModule {
         DomainsController,
         LogsController,
         OrgUsageController,
+        OrgPlanController,
         ApiUsageController,
         TemplatesController,
         ApiTemplatesController,
         ApiDomainsController,
+        AdminPlatformController,
+        AdminUsersController,
+        AdminOrgsController,
+        AdminDomainsController,
+        AdminApiKeysController,
+        AdminEmailsController,
+        AdminDeliverabilityController,
+        AdminAbuseController,
+        AdminWebhooksController,
+        PublicPlatformController,
+        MeAdminController,
         ...extraControllers,
       ],
       providers: [

@@ -1,4 +1,4 @@
-# DdotMail production stack. WRITTEN, NOT EXECUTED. Read deploy/RUNBOOK.md first.
+# DdotsMail production stack. WRITTEN, NOT EXECUTED. Read deploy/RUNBOOK.md first.
 # Always run with: docker compose -p ddotmail --env-file deploy/.env -f deploy/compose.prod.yml <command>
 # Never run `down -v` without approval. Host ports bind 127.0.0.1 only, inside 4500-4519.
 # Images are built in CI and pulled here (or loaded with `docker load`); this file never builds on the VPS.
@@ -89,8 +89,14 @@ services:
     environment:
       NODE_ENV: production
       DATABASE_URL: postgres://ddotmail_app:${DB_APP_PASSWORD:?}@postgres:5432/ddotmail
+      # Used only by platform-admin routes (/v1/admin/*), behind the admin guard with 2FA.
+      DATABASE_ADMIN_URL: postgres://ddotmail_admin:${DB_ADMIN_PASSWORD:?}@postgres:5432/ddotmail
       REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
+      # Account emails are DKIM-signed with the platform key created by `ops.sh dkim-init`.
+      DKIM_KEY_DIR: /run/ddotmail/dkim
     ports: ['127.0.0.1:4501:4500']
+    volumes:
+      - ddotmail_dkim:/run/ddotmail/dkim:ro
     depends_on:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }
@@ -121,7 +127,11 @@ services:
       DATABASE_URL: postgres://ddotmail_app:${DB_APP_PASSWORD:?}@postgres:5432/ddotmail
       DATABASE_ADMIN_URL: postgres://ddotmail_admin:${DB_ADMIN_PASSWORD:?}@postgres:5432/ddotmail
       REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
-    ports: ['127.0.0.1:4503:4503']
+      DKIM_KEY_DIR: /run/ddotmail/dkim
+    # 4506 is the receive-only bounce listener; public port 25 only through compose.bounce-public.yml.
+    ports: ['127.0.0.1:4503:4503', '127.0.0.1:4506:4506']
+    volumes:
+      - ddotmail_dkim:/run/ddotmail/dkim:ro
     depends_on:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }
@@ -156,6 +166,9 @@ services:
     pull_policy: missing
     environment:
       NODE_ENV: production
+      # Status page probes (the image sets the same defaults; kept here so older images report correctly).
+      API_INTERNAL_URL: http://ddotmail-api:4500
+      DOCS_INTERNAL_URL: http://ddotmail-docs:8080
     ports: ['127.0.0.1:4500:4501']
     depends_on: [api]
     mem_limit: 384m
@@ -177,6 +190,9 @@ volumes:
     name: ddotmail_pgdata
   ddotmail_redisdata:
     name: ddotmail_redisdata
+  # Platform DKIM key (ops.sh dkim-init). A named volume: the host's Docker cannot bind-mount from /opt.
+  ddotmail_dkim:
+    name: ddotmail_dkim
 
 networks:
   ddotmail_net:

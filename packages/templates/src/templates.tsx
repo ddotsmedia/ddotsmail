@@ -7,7 +7,7 @@ export function Invite({ orgName, inviterName, acceptUrl, role }: InviteProps) {
     <Layout preview={`${inviterName} invited you to ${orgName}`}>
       <Heading as="h1">Join {orgName}</Heading>
       <Text>
-        {inviterName} invited you to {orgName} on DdotMail as {role}.
+        {inviterName} invited you to {orgName} on DdotsMail as {role}.
       </Text>
       <Button href={acceptUrl} style={{ background: '#111', color: '#fff', padding: '10px 16px' }}>
         Accept invitation
