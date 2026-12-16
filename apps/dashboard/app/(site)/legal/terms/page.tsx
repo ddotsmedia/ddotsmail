@@ -21,7 +21,7 @@ export default function Terms() {
       path="/legal/terms"
       eyebrow="Legal"
       title="Terms of service"
-      lede="Last updated: [date]"
+      lede="Draft last revised 16 December 2026"
     >
       <div className={s.prose}>
         <LegalDraftNotice />

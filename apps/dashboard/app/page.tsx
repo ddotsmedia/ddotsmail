@@ -37,12 +37,27 @@ const features = [
   {
     tag: 'LOG',
     title: 'Message logs',
-    body: 'Every message gets a timeline: queued, sent, delivered, bounced, complained. Search it in the dashboard or the API.',
+    body: 'Every message gets a timeline: queued, sent, delivered, deferred, bounced, complained, opened, clicked, suppressed or failed. Search it in the dashboard or the API.',
   },
   {
     tag: 'HOOK',
     title: 'Webhooks',
     body: 'Signed event deliveries to your endpoint with retries, so your app knows about bounces and complaints right away.',
+  },
+  {
+    tag: 'SUP',
+    title: 'Suppression list',
+    body: 'Hard bounces and complaints are suppressed automatically for your whole organization, so you stop mailing addresses that hurt your reputation.',
+  },
+  {
+    tag: 'TEAM',
+    title: 'Roles and audit log',
+    body: 'Invite your team with roles, protect accounts with two-factor authentication, and review who changed what in the audit log.',
+  },
+  {
+    tag: 'DNS',
+    title: 'DNS checker and status',
+    body: 'Check any domain’s SPF, DKIM and DMARC records with the free DNS checker, and follow service health on the public status page.',
   },
 ];
 
@@ -195,7 +210,7 @@ export default function Landing() {
                   <li>For growing production apps</li>
                 </ul>
                 <a className={s.btnGhost} href="/sign-in?mode=sign-up">
-                  Start on Free
+                  Create account
                 </a>
               </article>
               <article className={s.plan}>
@@ -209,7 +224,7 @@ export default function Landing() {
                   <li>Set up with the Ddotsmedia team</li>
                 </ul>
                 <a className={s.btnGhost} href="/sign-in?mode=sign-up">
-                  Start on Free
+                  Create account
                 </a>
               </article>
             </div>

@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { faqLd, pageMetadata } from '../../../lib/seo';
-import { SitePage } from '../../../components/site-chrome';
+import { SitePage, siteContext } from '../../../components/site-chrome';
+import { contactEmail } from '../../../lib/public-pages';
 import s from '../../landing.module.css';
 
 export const metadata: Metadata = pageMetadata({
@@ -15,7 +16,7 @@ export const revalidate = 3600;
 const yes = '✓';
 const rows: [string, string, string, string][] = [
   ['Emails included per month', '3,000', 'Higher (announced at launch)', 'Sized to your volume'],
-  ['Daily sending limit', '100', 'No daily cap planned', 'No daily cap planned'],
+  ['Daily sending limit', '100', 'Set when the plan opens', 'Set when the plan opens'],
   ['REST API and SMTP relay', yes, yes, yes],
   ['Verified sending domains', yes, yes, yes],
   ['Templates with versions', yes, yes, yes],
@@ -24,6 +25,9 @@ const rows: [string, string, string, string][] = [
   ['Suppression list', yes, yes, yes],
   ['Team members and roles', yes, yes, yes],
   ['Audit log', yes, yes, yes],
+  ['Verified domains per project', '50', '50', '50'],
+  ['Templates per project', '200', '200', '200'],
+  ['Webhook endpoints per environment', '20', '20', '20'],
   ['Support', 'Email', 'Email', 'Set up with the Ddotsmedia team'],
 ];
 
@@ -45,6 +49,10 @@ const faq: [string, string][] = [
     'Paid plans are being finalised. Prices will be published on this page before any paid plan opens. Until then everyone starts on Free.',
   ],
   [
+    'Can I get a higher daily limit on Free?',
+    'Email us with what you send and your verified domain. We review requests by hand while paid plans are being finalised.',
+  ],
+  [
     'Can I send marketing email?',
     'DdotsMail is built for transactional email: sign-ups, receipts, password resets and notifications. Bulk marketing to lists you did not collect with consent is not allowed under the acceptable use policy.',
   ],
@@ -55,6 +63,9 @@ const faq: [string, string][] = [
 ];
 
 export default function Pricing() {
+  const { links } = siteContext();
+  const email = contactEmail(links.base);
+  const notify = `mailto:${email}?subject=${encodeURIComponent('Notify me when DdotsMail Pro opens')}&body=${encodeURIComponent('Expected emails per month:\n')}`;
   return (
     <SitePage
       path="/pricing"
@@ -88,7 +99,7 @@ export default function Pricing() {
             <li>Higher monthly volume</li>
             <li>For growing production apps</li>
           </ul>
-          <a className={s.btnGhost} href="/contact">
+          <a className={s.btnGhost} href={notify}>
             Get notified
           </a>
         </article>

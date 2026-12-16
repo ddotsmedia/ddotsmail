@@ -21,7 +21,7 @@ export default function Privacy() {
       path="/legal/privacy"
       eyebrow="Legal"
       title="Privacy policy"
-      lede="Last updated: [date]"
+      lede="Draft last revised 16 December 2026"
     >
       <div className={s.prose}>
         <LegalDraftNotice />
@@ -54,8 +54,9 @@ export default function Privacy() {
         <p>We do not sell personal data and we do not use your email content for advertising.</p>
         <h2>Processors</h2>
         <p>
-          We use upstream email delivery providers and hosting providers to run the service. [List
-          of processors and their locations.]
+          DdotsMail delivers email directly from servers operated by Ddotsmedia and does not send
+          your messages through a third-party email delivery provider. If that changes, we will list
+          each provider here before it receives your data. [Hosting provider and data location.]
         </p>
         <h2>Retention</h2>
         <p>

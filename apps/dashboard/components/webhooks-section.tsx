@@ -55,7 +55,7 @@ export function WebhooksSection({ base }: { base: string }) {
       <h2>Webhooks</h2>
       <p>
         We POST signed events to your HTTPS endpoint and retry for about a day. Verify the{' '}
-        <code>DdotMail-Signature</code> header with the signing secret.
+        <code>ddotmail-signature</code> header with the signing secret.
       </p>
       {secret && (
         <div>

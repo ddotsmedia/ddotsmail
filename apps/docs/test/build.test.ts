@@ -21,6 +21,10 @@ describe('docs site', () => {
     expect(build.status).toBe(0);
     expect(html.length).toBeGreaterThanOrEqual(10);
   });
+  it('never points readers at localhost', () => {
+    for (const f of html) expect(readFileSync(join(out, f), 'utf8'), f).not.toMatch(/localhost/i);
+    expect(JSON.stringify(spec.servers)).not.toMatch(/localhost/i);
+  });
   it('has no broken internal links', () => {
     for (const f of html) {
       const text = readFileSync(join(out, f), 'utf8');
@@ -45,7 +49,11 @@ describe('docs site', () => {
       for (const op of Object.values(item)) expect(ref).toContain(`id="${op.operationId}"`);
   });
   it('escapes HTML in generated content', () => {
-    const ref = readFileSync(join(out, 'reference.html'), 'utf8');
+    // The page's own copy-button script is the only other script allowed.
+    const ref = readFileSync(join(out, 'reference.html'), 'utf8').replace(
+      /<script>document\.querySelectorAll[\s\S]*?<\/script>/,
+      '',
+    );
     expect(ref).not.toMatch(/<script(?! type="application\/ld\+json">)/i);
   });
 });

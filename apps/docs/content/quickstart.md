@@ -5,7 +5,7 @@
 3. Send a message. The development environment is a sandbox: messages are accepted and tracked but never leave the system, and no verified domain is needed.
 
 ```bash
-export DDOTMAIL_URL=http://localhost:4500   # your API base URL
+export DDOTMAIL_URL=https://api.ddotsmail.com   # API base URL (optional in the SDKs)
 export DDOTMAIL_KEY=ddm_xxxxxxxxxxxx_...    # your API key
 
 curl -X POST "$DDOTMAIL_URL/v1/emails" \

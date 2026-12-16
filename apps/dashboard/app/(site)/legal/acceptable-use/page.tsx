@@ -21,7 +21,7 @@ export default function AcceptableUse() {
       path="/legal/acceptable-use"
       eyebrow="Legal"
       title="Acceptable use policy"
-      lede="Last updated: [date]"
+      lede="Draft last revised 16 December 2026"
     >
       <div className={s.prose}>
         <LegalDraftNotice />

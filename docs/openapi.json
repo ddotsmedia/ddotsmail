@@ -10,7 +10,7 @@
       "url": "{baseUrl}/v1",
       "variables": {
         "baseUrl": {
-          "default": "http://localhost:4500"
+          "default": "https://api.ddotsmail.com"
         }
       }
     }
@@ -296,10 +296,12 @@
                       "type": "string",
                       "maxLength": 254,
                       "pattern": "^[^\\r\\n\\0]*$"
-                    }
+                    },
+                    "description": "Recipients. At most 50 addresses across to, cc and bcc combined, no duplicates."
                   },
                   "cc": {
                     "default": [],
+                    "description": "Counts toward the 50 total.",
                     "maxItems": 50,
                     "type": "array",
                     "items": {
@@ -310,6 +312,7 @@
                   },
                   "bcc": {
                     "default": [],
+                    "description": "Counts toward the 50 total.",
                     "maxItems": 50,
                     "type": "array",
                     "items": {
@@ -410,7 +413,11 @@
                       "marketing"
                     ]
                   },
-                  "scheduled_at": {}
+                  "scheduled_at": {
+                    "type": "string",
+                    "format": "date-time",
+                    "description": "ISO 8601 date-time with a timezone, for example 2026-12-20T09:00:00Z. Omit to send now. Scheduled messages cannot be cancelled or rescheduled yet."
+                  }
                 },
                 "required": [
                   "from",
