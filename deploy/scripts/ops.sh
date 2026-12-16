@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Server-side operations behind the GitHub Actions workflows. Only touches the `ddotmail` compose project, files named
-# ddotmail-* and certbot lineages ddotmail-*. It never cleans up images, never removes volumes, never overwrites an
+# ddotmail-* and certbot lineages ddotmail-*. It never bulk-cleans images (only the fixed old tags in images-clean-apply), never removes volumes, never overwrites an
 # existing .env or another site's file, and never prints a secret (an Actions log of a public repository is public).
 # Usage: ops.sh status | images | images-clean-dry | images-clean-apply | netcheck | sites | logs <service> | install <tag> | nginx-http | certs | nginx-ssl | nginx-root | use-root | diag | mailcheck | dkim-init | bounce-open | bounce-close | verify-first | smtp-open | smtp-close
 set -euo pipefail
@@ -156,7 +156,7 @@ images)
 
 images-clean-dry | images-clean-apply)
   # Removes ONLY these exact refs: ghcr.io/ddotsmedia/ddotmail-{server,dashboard,docs}:<tag> for the fixed tags below
-  # (the old releases; v0.1.12 and v0.1.13 are kept). Skips any ref a container uses or that is not present. No prune,
+  # (the old releases; v0.1.12 and v0.1.13 are kept). Skips any ref a container uses or that is not present. No bulk cleanup,
   # no force, no volumes, no networks, nothing outside these names. The dry run only prints.
   old_tags="v0.1.0 v0.1.1 v0.1.2 v0.1.3 v0.1.4 v0.1.5 v0.1.7 v0.1.8 v0.1.9 v0.1.10 v0.1.11"
   in_use="$(docker ps -a --format '{{.Image}}' | sort -u)"
