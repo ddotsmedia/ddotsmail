@@ -1,6 +1,6 @@
 name: vps-status
 
-# Read-only report for DdotsMail on the VPS: disk, containers, ports, health, nginx files, certificates, DNS.
+# Read-only report (except images-clean-apply: removes only the fixed old DdotsMail image tags, see ops.sh) for DdotsMail on the VPS: disk, containers, ports, health, nginx files, certificates, DNS.
 # Choose `mailcheck` for direct-delivery readiness (outbound 25, PTR, blocklists, public DNS records).
 # Choose `netcheck` to also test container networking and list the host firewall rules that mention our subnet.
 # Manual only. Output never contains secrets.
@@ -11,7 +11,7 @@ on:
         type: choice
         required: false
         default: status
-        options: [status, images, netcheck, sites, diag, mailcheck]
+        options: [status, images, images-clean-dry, images-clean-apply, netcheck, sites, diag, mailcheck]
 
 permissions:
   contents: read
