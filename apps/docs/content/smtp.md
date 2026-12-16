@@ -4,7 +4,7 @@ If your application already speaks SMTP, point it at the DdotsMail gateway.
 
 | Setting             | Value                                            |
 | ------------------- | ------------------------------------------------ |
-| Host                | your gateway host (`smtp.` plus your domain)     |
+| Host                | `smtp.ddotsmail.com`                             |
 | Ports               | 587 with STARTTLS, or 465 with implicit TLS      |
 | Username / password | an SMTP credential created for an environment    |
 | Encryption          | required: login is only offered after TLS starts |

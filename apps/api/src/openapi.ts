@@ -175,7 +175,7 @@ export function buildOpenApi(): Record<string, unknown> {
     servers: [
       {
         url: '{baseUrl}/v1',
-        variables: { baseUrl: { default: 'http://localhost:4500' } },
+        variables: { baseUrl: { default: 'https://api.ddotsmail.com' } },
       },
     ],
     paths: Object.fromEntries(Object.entries(paths).sort(([a], [b]) => (a < b ? -1 : 1))),

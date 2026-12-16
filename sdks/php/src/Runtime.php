@@ -18,7 +18,7 @@ abstract class Runtime
     /** @var callable(string,string,array<string,string>,?string,float):array{0:int,1:array<string,string>,2:string} */
     private $transport;
 
-    public function __construct(private string $apiKey, string $baseUrl = 'http://localhost:4500', private float $timeout = 30.0, private int $maxRetries = 2, ?callable $transport = null)
+    public function __construct(private string $apiKey, string $baseUrl = 'https://api.ddotsmail.com', private float $timeout = 30.0, private int $maxRetries = 2, ?callable $transport = null)
     {
         if ($apiKey === '') {
             throw new \InvalidArgumentException('DdotMail: an API key is required');

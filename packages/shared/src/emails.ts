@@ -65,9 +65,21 @@ const body = z
 export const submitEmailSchema = z
   .object({
     from: mailbox,
-    to: z.array(address).min(1).max(EMAIL_LIMITS.maxRecipients),
-    cc: z.array(address).max(EMAIL_LIMITS.maxRecipients).default([]),
-    bcc: z.array(address).max(EMAIL_LIMITS.maxRecipients).default([]),
+    to: z
+      .array(address)
+      .min(1)
+      .max(EMAIL_LIMITS.maxRecipients)
+      .describe('Recipients. At most 50 addresses across to, cc and bcc combined, no duplicates.'),
+    cc: z
+      .array(address)
+      .max(EMAIL_LIMITS.maxRecipients)
+      .default([])
+      .describe('Counts toward the 50 total.'),
+    bcc: z
+      .array(address)
+      .max(EMAIL_LIMITS.maxRecipients)
+      .default([])
+      .describe('Counts toward the 50 total.'),
     reply_to: z.array(mailbox).max(5).optional(),
     subject: z
       .string()
@@ -104,7 +116,15 @@ export const submitEmailSchema = z
       })
       .optional(),
     stream: z.enum(['transactional', 'marketing']).default('transactional'),
-    scheduled_at: z.coerce.date().optional(),
+    scheduled_at: z.coerce
+      .date()
+      .meta({
+        type: 'string',
+        format: 'date-time',
+        description:
+          'ISO 8601 date-time with a timezone, for example 2026-12-20T09:00:00Z. Omit to send now. Scheduled messages cannot be cancelled or rescheduled yet.',
+      })
+      .optional(),
   })
   .superRefine((v, ctx) => {
     if (v.template) {

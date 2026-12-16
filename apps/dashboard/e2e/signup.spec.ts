@@ -9,7 +9,7 @@ test('sign-up explains verification, offers resend and warns when email is not s
   await page.getByLabel('Name').fill('Verify Me');
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password').fill('correct horse battery staple');
-  await page.getByRole('button', { name: 'Sign up' }).click();
+  await page.getByRole('button', { name: 'Create account' }).click();
   await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible();
   await expect(page.getByText(email)).toBeVisible();
   // The e2e stack has no sending provider.

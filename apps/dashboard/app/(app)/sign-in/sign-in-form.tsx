@@ -2,7 +2,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { ApiError, api } from '../../../lib/api';
 
-type Mode = 'sign-in' | 'sign-up' | 'verify' | 'totp';
+type Mode = 'sign-in' | 'sign-up' | 'verify' | 'totp' | 'forgot' | 'reset';
 
 const callbackURL = () => `${window.location.origin}/sign-in?verified=1`;
 
@@ -12,6 +12,8 @@ export function oauthErrorMessage(code: string | undefined): string | null {
   const c = code.toLowerCase();
   if (c.includes('account_not_linked'))
     return 'An account with this email already exists. Sign in with your password (verify your email first if you have not), then link the provider from Account security.';
+  if (c.includes('invalid_token'))
+    return 'That password reset link is invalid or has expired. Request a new one.';
   if (c.includes('signup_closed') || c.includes('sign-up')) return 'Sign-up is currently closed.';
   if (c.includes('disabled')) return 'This account is disabled.';
   if (c.includes('email_not_found') || c.includes('unable_to_get_user_info'))
@@ -26,14 +28,18 @@ export function SignInForm({
   verified = false,
   mfa = false,
   oauthError,
+  resetToken,
 }: {
   initialMode: 'sign-in' | 'sign-up';
   verified?: boolean;
   /** Returned from a social sign-in that still needs the authenticator code. */
   mfa?: boolean;
   oauthError?: string;
+  /** Token from the password reset email link. */
+  resetToken?: string;
 }) {
-  const [mode, setMode] = useState<Mode>(mfa ? 'totp' : initialMode);
+  const [mode, setMode] = useState<Mode>(resetToken ? 'reset' : mfa ? 'totp' : initialMode);
+  const [notice, setNotice] = useState<string | null>(null);
   const [emailDelivery, setEmailDelivery] = useState(true);
   const [social, setSocial] = useState<{ id: string; label: string }[]>([]);
   const [resent, setResent] = useState<string | null>(null);
@@ -94,7 +100,23 @@ export function SignInForm({
     e.preventDefault();
     setError(null);
     try {
-      if (mode === 'sign-up') {
+      if (mode === 'forgot') {
+        await api('/auth/request-password-reset', {
+          method: 'POST',
+          body: { email, redirectTo: `${window.location.origin}/sign-in` },
+        });
+        setNotice(
+          'If an account exists for that address, a reset link is on its way. It works once and expires soon. Check your spam folder too.',
+        );
+      } else if (mode === 'reset') {
+        await api('/auth/reset-password', {
+          method: 'POST',
+          body: { newPassword: password, token: resetToken },
+        });
+        setPassword('');
+        setNotice('Your password was changed. Sign in with the new one.');
+        setMode('sign-in');
+      } else if (mode === 'sign-up') {
         await api('/auth/sign-up/email', {
           method: 'POST',
           body: { name, email, password, callbackURL: callbackURL() },
@@ -149,8 +171,17 @@ export function SignInForm({
   return (
     <section>
       <h1>
-        {mode === 'sign-up' ? 'Create account' : mode === 'totp' ? 'Two-factor code' : 'Sign in'}
+        {mode === 'sign-up'
+          ? 'Create account'
+          : mode === 'totp'
+            ? 'Two-factor code'
+            : mode === 'forgot'
+              ? 'Reset your password'
+              : mode === 'reset'
+                ? 'Choose a new password'
+                : 'Sign in'}
       </h1>
+      {notice && <p role="status">{notice}</p>}
       {verified && mode === 'sign-in' && (
         <p role="status">Your email is confirmed. Sign in to continue.</p>
       )}
@@ -181,37 +212,69 @@ export function SignInForm({
                 </label>
               </div>
             )}
-            <div>
-              <label>
-                Email{' '}
-                <input
-                  name="email"
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  required
-                />
-              </label>
-            </div>
-            <div>
-              <label>
-                Password{' '}
-                <input
-                  name="password"
-                  type="password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  required
-                  minLength={12}
-                />
-              </label>
-            </div>
+            {mode !== 'reset' && (
+              <div>
+                <label>
+                  Email{' '}
+                  <input
+                    name="email"
+                    type="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    required
+                  />
+                </label>
+              </div>
+            )}
+            {mode !== 'forgot' && (
+              <div>
+                <label>
+                  {mode === 'reset' ? 'New password' : 'Password'}{' '}
+                  <input
+                    name="password"
+                    type="password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    required
+                    minLength={12}
+                    autoComplete={mode === 'sign-in' ? 'current-password' : 'new-password'}
+                  />
+                </label>
+                {mode !== 'sign-in' && <p className="muted">At least 12 characters.</p>}
+              </div>
+            )}
+            {mode === 'sign-up' && (
+              <p className="muted">
+                By creating an account you agree to the <a href="/legal/terms">terms</a>, the{' '}
+                <a href="/legal/acceptable-use">acceptable use policy</a> and the{' '}
+                <a href="/legal/privacy">privacy policy</a>. We email a link to confirm your address
+                before you can sign in.
+              </p>
+            )}
           </>
         )}
         <button type="submit">
-          {mode === 'sign-up' ? 'Sign up' : mode === 'totp' ? 'Verify' : 'Sign in'}
+          {mode === 'sign-up'
+            ? 'Create account'
+            : mode === 'totp'
+              ? 'Verify'
+              : mode === 'forgot'
+                ? 'Send reset link'
+                : mode === 'reset'
+                  ? 'Change password'
+                  : 'Sign in'}
         </button>{' '}
-        {mode !== 'totp' && (
+        {mode === 'sign-in' && (
+          <button type="button" className="secondary" onClick={() => setMode('forgot')}>
+            Forgot password?
+          </button>
+        )}
+        {(mode === 'forgot' || mode === 'reset') && (
+          <button type="button" className="secondary" onClick={() => setMode('sign-in')}>
+            Back to sign in
+          </button>
+        )}
+        {mode !== 'totp' && mode !== 'forgot' && mode !== 'reset' && (
           <button
             type="button"
             className="secondary"
@@ -226,7 +289,7 @@ export function SignInForm({
           </p>
         )}
       </form>
-      {mode !== 'totp' && social.length > 0 && (
+      {(mode === 'sign-in' || mode === 'sign-up') && social.length > 0 && (
         <div aria-label="Social sign-in">
           <p className="muted">or continue with</p>
           {social.map((p) => (

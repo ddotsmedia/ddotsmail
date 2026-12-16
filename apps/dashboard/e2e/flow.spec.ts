@@ -14,7 +14,7 @@ test('sign up, verify, sign in, create org + project, issue and revoke an API ke
   await page.getByLabel('Name').fill('E2E User');
   await page.getByLabel('Email').fill(EMAIL);
   await page.getByLabel('Password').fill(PASSWORD);
-  await page.getByRole('button', { name: 'Sign up' }).click();
+  await page.getByRole('button', { name: 'Create account' }).click();
   await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible();
 
   // Email delivery is covered by API tests; here the mailbox step is replaced by flipping the flag.
