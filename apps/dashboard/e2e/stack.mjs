@@ -18,6 +18,7 @@ const env = {
   // Same throwaway database, BYPASSRLS role (admin panel).
   DATABASE_ADMIN_URL: db.appUrl.replace('ddotmail_app:', 'ddotmail_admin:'),
   PLATFORM_ADMIN_EMAILS: 'e2e-admin@example.com',
+  ADMIN_REQUIRE_2FA: 'true',
   API_PORT: '4500',
   DOCS_INTERNAL_URL: 'http://127.0.0.1:4505',
   API_PUBLIC_URL: 'http://localhost:4501',
