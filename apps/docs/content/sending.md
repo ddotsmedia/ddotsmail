@@ -45,3 +45,12 @@ Addresses that bounced or complained are suppressed automatically. Sending to on
 ## Message log
 
 Every message has a timeline in the dashboard (**Environment, Message logs**) and through `GET /v1/emails/{id}` and `GET /v1/emails/{id}/events`.
+
+## What `sent` and `delivered` mean
+
+DdotsMail does not promise exactly-once delivery or inbox placement. Internet email cannot offer either: if a connection drops after the final SMTP data line but before the reply, the receiving server may or may not have accepted the message.
+
+- `sent`: a provider or the recipient's mail server accepted responsibility for the message. With direct delivery the event payload carries `acceptance: "destination_accepted"` (the server answered `250`). This is not inbox delivery: the message can still bounce later or land in spam.
+- `delivered`: only reported when a provider sends delivery feedback. Direct delivery never reports it.
+- `accepted_unknown`: direct delivery only. The connection failed after the message was fully sent and before the reply. The recipient stays `sent`, an `accepted_unknown` event is added to the message timeline (`GET /v1/emails/{id}/events`, not a webhook event), and DdotsMail does not retry it on another server or provider, because that could send a duplicate. Check the timeline and resend yourself only if you need to.
+- A server that refuses the message gives `deferred` (retried later) or `failed`.

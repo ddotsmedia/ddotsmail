@@ -208,6 +208,9 @@ export class DirectMxAdapter implements ProviderAdapter {
     tlsFailed?: boolean;
   }> {
     const t = this.o.timeoutMs ?? 30_000;
+    // nodemailer reports every disconnect as command 'CONN', so the SMTP stage is tracked from its
+    // transaction log: only a failure after the final dot was written can mean "accepted, unknown".
+    const stage: { value: DataStage } = { value: 'pre_data' };
     const transport = nodemailer.createTransport({
       host: ip,
       port: this.o.port ?? 25,
@@ -222,7 +225,7 @@ export class DirectMxAdapter implements ProviderAdapter {
       connectionTimeout: t,
       greetingTimeout: t,
       socketTimeout: t * 2,
-      logger: false,
+      logger: stageLogger(stage),
       disableFileAccess: true,
       disableUrlAccess: true,
     });
@@ -230,6 +233,7 @@ export class DirectMxAdapter implements ProviderAdapter {
     try {
       for (let i = 0; i < addrs.length; i++) {
         const a = addrs[i]!;
+        stage.value = 'pre_data';
         try {
           await transport.sendMail({
             from: req.from,
@@ -244,13 +248,32 @@ export class DirectMxAdapter implements ProviderAdapter {
             envelope: { from: this.o.returnPath(req, a), to: [a] },
             ...this.dkimOption(dkim),
           });
-          done[a] = { outcome: 'ok', providerMessageId: messageId, delivered: true };
+          done[a] = {
+            outcome: 'ok',
+            providerMessageId: messageId,
+            smtpOutcome: 'destination_accepted',
+          };
         } catch (err) {
           const e = err as SmtpError;
-          const stage = e.command ?? '';
-          if (!e.responseCode || HOST_STAGE.has(stage)) {
+          const cmd = e.command ?? '';
+          if (!e.responseCode && (stage as { value: DataStage }).value === 'final_dot_sent') {
+            // The terminating dot went out and no reply came: the MX may already own the message.
+            // Settle this recipient as accepted_unknown; only the untouched ones try another host.
+            done[a] = {
+              outcome: 'ok',
+              providerMessageId: messageId,
+              smtpOutcome: 'accepted_unknown',
+              code: `${networkCode(e)}_after_data`,
+            };
+            return {
+              done,
+              pending: addrs.slice(i + 1),
+              code: networkCode(e),
+            };
+          }
+          if (!e.responseCode || HOST_STAGE.has(cmd)) {
             // The host failed, not the recipient: try the next host with everything still pending.
-            const tlsFailed = e.code === 'ETLS' || stage === 'STARTTLS';
+            const tlsFailed = e.code === 'ETLS' || cmd === 'STARTTLS';
             return {
               done,
               pending: addrs.slice(i),
@@ -311,6 +334,21 @@ export class DirectMxAdapter implements ProviderAdapter {
   }
 }
 
+type DataStage = 'pre_data' | 'final_dot_sent';
+
+type LogFn = (data: Record<string, unknown> | undefined, ...rest: unknown[]) => void;
+
+/** Nodemailer logger that only records whether the message's terminating dot has been written. */
+function stageLogger(stage: { value: DataStage }) {
+  const noop: LogFn = () => {};
+  const info: LogFn = (data) => {
+    // Logged once the encoded message, including the final "." line, has left the data stream.
+    if (data?.tnx === 'message' && typeof data.outByteCount === 'number')
+      stage.value = 'final_dot_sent';
+  };
+  return { level: noop, trace: noop, debug: noop, info, warn: noop, error: noop, fatal: noop };
+}
+
 function networkCode(e: SmtpError): string {
   if (e.code === 'ETIMEDOUT' || e.code === 'ESOCKETTIMEDOUT') return 'mx_timeout';
   if (e.code === 'ETLS') return 'mx_tls_failed';
@@ -325,6 +363,7 @@ export function classifyRecipient(e: SmtpError): RecipientResult {
     const hard = status ? HARD_STATUS.test(status) : rc === 550 && HARD_TEXT.test(e.response ?? '');
     return {
       outcome: 'permanent',
+      smtpOutcome: 'permanent_rejected',
       code: `smtp_${rc}`,
       hardBounce: hard,
       ...(status ? { smtpStatus: status } : {}),
@@ -332,6 +371,7 @@ export function classifyRecipient(e: SmtpError): RecipientResult {
   }
   return {
     outcome: 'transient',
+    smtpOutcome: 'transient_rejected',
     code: `smtp_${rc || 'error'}`,
     ...(rc === 421 || rc === 450 || rc === 451 || rc === 452 ? { retryAfterMs: 10 * 60_000 } : {}),
   };
