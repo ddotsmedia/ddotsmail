@@ -12,7 +12,10 @@ test('every public page renders with a heading and the shared footer', async ({ 
   }
   await page.goto('/status');
   await expect(page.getByText('Email API', { exact: true })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'All systems operational.' })).toBeVisible();
+  // The e2e stack runs no worker, so the page must say so instead of claiming all is well.
+  await expect(page.getByText('Delivery worker', { exact: true })).toBeVisible();
+  await expect(page.getByText('Send queue', { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Some systems need attention.' })).toBeVisible();
   await expect(page.locator('#content').getByText('Documentation', { exact: true })).toBeVisible();
   const sitemap = await page.request.get('/sitemap.xml');
   expect(await sitemap.text()).toContain('https://ddotsmail.com/legal/terms');
