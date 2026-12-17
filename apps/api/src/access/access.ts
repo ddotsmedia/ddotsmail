@@ -10,18 +10,23 @@ export type AccessRule =
   /** Signed-in member of :orgId holding the permission. */
   | { kind: 'org'; permission: Permission }
   /** Bearer API key bound to one environment, optionally requiring a scope. */
-  | { kind: 'apikey'; scope?: ApiScope };
+  | { kind: 'apikey'; scope?: ApiScope }
+  /** Signed-in platform operator (users.is_platform_admin or bootstrap email), 2FA enforced. */
+  | { kind: 'platform_admin' };
 
 export const Public = () => SetMetadata(ACCESS_KEY, { kind: 'public' } satisfies AccessRule);
 export const SessionOnly = () => SetMetadata(ACCESS_KEY, { kind: 'session' } satisfies AccessRule);
 export const RequirePermission = (permission: Permission) =>
   SetMetadata(ACCESS_KEY, { kind: 'org', permission } satisfies AccessRule);
 
+export const PlatformAdmin = () =>
+  SetMetadata(ACCESS_KEY, { kind: 'platform_admin' } satisfies AccessRule);
+
 export const ApiKeyAccess = (scope?: ApiScope) =>
   SetMetadata(ACCESS_KEY, { kind: 'apikey', ...(scope ? { scope } : {}) } satisfies AccessRule);
 
 export type Principal =
-  | { type: 'user'; userId: string; orgId?: string; role?: Role }
+  | { type: 'user'; userId: string; orgId?: string; role?: Role; platformAdmin?: boolean }
   | {
       type: 'api_key';
       orgId: string;
@@ -47,4 +52,12 @@ export const CurrentOrgUser = createParamDecorator((_: unknown, ctx: ExecutionCo
   const p = ctx.switchToHttp().getRequest<AuthedRequest>().principal;
   if (!p || p.type !== 'user' || !p.orgId || !p.role) throw new Error('org user principal missing');
   return p as OrgUser;
+});
+
+/** The platform admin principal (guard guarantees it). */
+export type AdminUser = { type: 'user'; userId: string; platformAdmin: true };
+export const CurrentAdmin = createParamDecorator((_: unknown, ctx: ExecutionContext): AdminUser => {
+  const p = ctx.switchToHttp().getRequest<AuthedRequest>().principal;
+  if (!p || p.type !== 'user' || !p.platformAdmin) throw new Error('admin principal missing');
+  return p as AdminUser;
 });

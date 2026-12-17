@@ -217,4 +217,94 @@ describe('send worker', () => {
     await expect(processMessage(d, m.messageId)).rejects.toThrow();
     expect(await sweepStuck(f.t.admin, { olderThanMs: 300_000, now })).toBe(0);
   });
+
+  it('applies per-recipient results: accepted (not delivered), deferred, and a synchronous hard bounce that suppresses', async () => {
+    clock = Date.now();
+    const d = setup();
+    const m = await seedMessage(f.t.admin, f, {
+      to: ['ok@direct.example', 'later@direct.example', 'gone@direct.example'],
+    });
+    d.provider.script = [
+      {
+        outcome: 'ok',
+        providerMessageId: '<msg@x>',
+        perRecipient: {
+          'ok@direct.example': {
+            outcome: 'ok',
+            providerMessageId: '<msg@x>',
+            smtpOutcome: 'destination_accepted',
+          },
+          'later@direct.example': { outcome: 'transient', code: 'smtp_451' },
+          'gone@direct.example': {
+            outcome: 'permanent',
+            code: 'smtp_550',
+            hardBounce: true,
+            smtpStatus: '5.1.1',
+          },
+        },
+      },
+    ];
+    expect(await processMessage(d, m.messageId)).toBe('deferred');
+    const by = Object.fromEntries((await recipients(m.messageId)).map((r) => [r.address, r.state]));
+    expect(by).toEqual({
+      'ok@direct.example': 'sent',
+      'later@direct.example': 'deferred',
+      'gone@direct.example': 'failed',
+    });
+    const evs = await events(m.messageId);
+    expect(evs.map((e) => e.type).sort()).toEqual(['deferred', 'failed', 'sent']);
+    expect(evs.find((e) => e.type === 'sent')!.payload).toMatchObject({
+      acceptance: 'destination_accepted',
+    });
+    expect(evs.find((e) => e.type === 'failed')!.payload).toMatchObject({
+      bounce_type: 'permanent',
+      smtp_status: '5.1.1',
+    });
+    const sup = await f.t.admin
+      .select()
+      .from(schema.suppressions)
+      .where(eq(schema.suppressions.organizationId, f.orgId));
+    expect(
+      sup.filter((s) => s.address.endsWith('@direct.example')).map((s) => [s.address, s.reason]),
+    ).toEqual([['gone@direct.example', 'hard_bounce']]);
+    expect(d.provider.last?.recipientIds?.['ok@direct.example']).toBeTruthy();
+  });
+
+  it('records accepted_unknown as sent plus a durable internal diagnostic, and never retries it', async () => {
+    clock = Date.now();
+    const d = setup();
+    const m = await seedMessage(f.t.admin, f, { to: ['amb@direct.example', 'ok2@direct.example'] });
+    d.provider.script = [
+      {
+        outcome: 'ok',
+        providerMessageId: '<msg@x>',
+        perRecipient: {
+          'amb@direct.example': {
+            outcome: 'ok',
+            providerMessageId: '<msg@x>',
+            smtpOutcome: 'accepted_unknown',
+            code: 'mx_unreachable_after_data',
+          },
+          'ok2@direct.example': {
+            outcome: 'ok',
+            providerMessageId: '<msg@x>',
+            smtpOutcome: 'destination_accepted',
+          },
+        },
+      },
+    ];
+    expect(await processMessage(d, m.messageId)).toBe('sent');
+    const by = Object.fromEntries((await recipients(m.messageId)).map((r) => [r.address, r.state]));
+    expect(by).toEqual({ 'amb@direct.example': 'sent', 'ok2@direct.example': 'sent' });
+    const evs = await events(m.messageId);
+    expect(evs.filter((e) => e.type === 'accepted_unknown')).toHaveLength(1);
+    expect(evs.find((e) => e.type === 'accepted_unknown')!.payload).toMatchObject({
+      reason: 'mx_unreachable_after_data',
+    });
+    expect(evs.some((e) => e.type === 'delivered')).toBe(false);
+    // Nothing is due again, so no second provider call can duplicate the ambiguous recipient.
+    const calls = d.provider.calls;
+    expect(await processMessage(d, m.messageId)).toBe('nothing_due');
+    expect(d.provider.calls).toBe(calls);
+  });
 });

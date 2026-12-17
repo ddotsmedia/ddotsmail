@@ -1,4 +1,4 @@
-name: Run a DdotMail action on the VPS
+name: Run a DdotsMail action on the VPS
 description: Connects with the deploy-only SSH key. The key's forced command allows a fixed list of actions only.
 inputs:
   command:

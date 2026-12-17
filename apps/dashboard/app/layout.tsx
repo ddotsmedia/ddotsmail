@@ -1,24 +1,20 @@
+import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
-import './globals.css';
-import { SignOut } from './sign-out';
+import { SITE_NAME, siteOrigin } from '../lib/seo';
 
-export const metadata = { title: 'DdotMail' };
+export const metadata: Metadata = {
+  metadataBase: new URL(siteOrigin()),
+  title: SITE_NAME,
+  description: 'Transactional email API and SMTP relay for developers, by Ddotsmedia.',
+  applicationName: SITE_NAME,
+};
+
+export const viewport: Viewport = { themeColor: '#f7f5ef' };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en">
-      <body>
-        <nav>
-          <a href="/orgs">
-            <strong>DdotMail</strong>
-          </a>
-          <a href="/orgs">Organizations</a>
-          <span style={{ marginLeft: 'auto' }}>
-            <SignOut />
-          </span>
-        </nav>
-        <main>{children}</main>
-      </body>
+      <body style={{ margin: 0 }}>{children}</body>
     </html>
   );
 }

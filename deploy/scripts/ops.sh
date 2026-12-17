@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Server-side operations behind the GitHub Actions workflows. Only touches the `ddotmail` compose project, files named
-# ddotmail-* and certbot lineages ddotmail-*. It never cleans up images, never removes volumes, never overwrites an
+# ddotmail-* and certbot lineages ddotmail-*. It never bulk-cleans images (only the fixed old tags in images-clean-apply), never removes volumes, never overwrites an
 # existing .env or another site's file, and never prints a secret (an Actions log of a public repository is public).
-# Usage: ops.sh status | netcheck | sites | logs <service> | install <tag> | nginx-http | certs | nginx-ssl | nginx-root | use-root | diag | verify-first | smtp-open | smtp-close
+# Usage: ops.sh status | images | images-clean-dry | images-clean-apply | netcheck | sites | logs <service> | install <tag> | nginx-http | certs | nginx-ssl | nginx-root | use-root | diag | mailcheck | dkim-init | bounce-open | bounce-close | verify-first | smtp-open | smtp-close
 set -euo pipefail
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$root"
@@ -27,7 +27,7 @@ nginx_dir() {
   else echo "cannot find the host's nginx include directory" >&2; exit 1; fi
 }
 
-# How nginx answers each DdotMail hostname right now, by Host header on the loopback (HTTP and HTTPS). Read-only.
+# How nginx answers each DdotsMail hostname right now, by Host header on the loopback (HTTP and HTTPS). Read-only.
 probe() {
   local dom h
   dom="$(domain)"
@@ -137,6 +137,45 @@ status)
   for h in api app docs smtp; do echo "$h.$dom: $(getent hosts "$h.$dom" 2>/dev/null | awk '{print $1}')"; done
   ;;
 
+images)
+  # Read-only: DdotsMail images, containers, volumes and network on this host, plus disk use. Never removes anything.
+  echo "== disk"; df -h / | tail -1
+  echo "== docker disk use (all projects, totals only)"; docker system df 2>/dev/null || true
+  echo "== our images: repository:tag, id, created, size (ddotmail* or ghcr.io/ddotsmedia)"
+  docker images --format '{{.Repository}}:{{.Tag}}\t{{.ID}}\t{{.CreatedAt}}\t{{.Size}}' | grep -E '^(ghcr\.io/ddotsmedia/|ddotmail)' || echo none
+  echo "== image ids used by any container (name, image, state)"
+  docker ps -a --format '{{.Names}}\t{{.Image}}\t{{.Status}}' | grep -E 'ddotmail|ghcr\.io/ddotsmedia' || echo none
+  echo "== images labelled project=ddotmail (includes base images such as postgres, redis)"
+  docker images --filter label=project=ddotmail --format '{{.Repository}}:{{.Tag}}\t{{.ID}}\t{{.Size}}' || true
+  echo "== ddotmail volumes (size)"; docker system df -v 2>/dev/null | awk '/^Local Volumes space usage/{f=1;next} /^Build cache usage/{f=0} f && /^ddotmail/' || true
+  echo "== ddotmail networks"; docker network ls --format '{{.Name}}\t{{.Driver}}' | grep '^ddotmail' || echo none
+  echo "== saved image archives (docker save tarballs) under /opt/ddotmail only"
+  find /opt/ddotmail -maxdepth 4 -type f \( -name '*.tar' -o -name '*.tar.gz' -o -name '*.tgz' -o -name '*.tar.zst' \) -printf '%s bytes\t%TY-%Tm-%Td\t%p\n' 2>/dev/null | head -30 || true
+  echo "(end of archive list)"
+  echo "== release"; [ -f deploy/.env ] && echo "TAG=$(val TAG)" || echo "no deploy/.env"
+  ;;
+
+images-clean-dry | images-clean-apply)
+  # Removes ONLY these exact refs: ghcr.io/ddotsmedia/ddotmail-{server,dashboard,docs}:<tag> for the fixed tags below
+  # (the old releases; v0.1.12 and v0.1.13 are kept). Skips any ref a container uses or that is not present. No bulk cleanup,
+  # no force, no volumes, no networks, nothing outside these names. The dry run only prints.
+  old_tags="v0.1.0 v0.1.1 v0.1.2 v0.1.3 v0.1.4 v0.1.5 v0.1.7 v0.1.8 v0.1.9 v0.1.10 v0.1.11"
+  in_use="$(docker ps -a --format '{{.Image}}' | sort -u)"
+  echo "== disk before"; df -h / | tail -1
+  n=0
+  for t in $old_tags; do
+    for img in server dashboard docs; do
+      ref="ghcr.io/ddotsmedia/ddotmail-$img:$t"
+      docker image inspect "$ref" >/dev/null 2>&1 || { echo "absent: $ref"; continue; }
+      if grep -qx -e "$ref" <<<"$in_use"; then echo "keep (in use): $ref"; continue; fi
+      if [ "$verb" = images-clean-apply ]; then docker image rm "$ref" >/dev/null && echo "removed: $ref" && n=$((n + 1)); else echo "would remove: $ref"; n=$((n + 1)); fi
+    done
+  done
+  echo "== count: $n"
+  echo "== disk after"; df -h / | tail -1
+  echo "== remaining ddotmail images"; docker images --format '{{.Repository}}:{{.Tag}}' | grep '^ghcr.io/ddotsmedia/ddotmail-' | sort -V
+  ;;
+
 sites)
   sites
   ;;
@@ -185,7 +224,7 @@ DB_APP_PASSWORD=$(r)
 DB_ADMIN_PASSWORD=$(r)
 REDIS_PASSWORD=$(r)
 SMTP_CERT_DIR=/etc/ddotmail-smtp-certs
-PROVIDER_ORDER=resend,ses,sendgrid,smtp
+PROVIDER_ORDER=direct,resend,ses,sendgrid,smtp
 RESEND_API_KEY=
 RESEND_WEBHOOK_SECRET=
 SENDGRID_API_KEY=
@@ -276,7 +315,7 @@ certs)
     install -d /etc/letsencrypt/renewal-hooks/deploy
     cat > "$hook" <<HOOK
 #!/bin/sh
-# Copies the renewed smtp certificate for DdotMail only and restarts only its gateway.
+# Copies the renewed smtp certificate for DdotsMail only and restarts only its gateway.
 [ "\$(basename "\$RENEWED_LINEAGE")" = ddotmail-smtp ] || exit 0
 install -m 640 -o 1000 -g 1000 "\$RENEWED_LINEAGE/privkey.pem" "\$RENEWED_LINEAGE/fullchain.pem" "$certdir/"
 docker restart ddotmail-gateway >/dev/null 2>&1 || true
@@ -311,7 +350,7 @@ nginx-ssl)
   ;;
 
 nginx-root)
-  # The bare domain serves the dashboard; www and admin redirect (302) to it. app.<domain> keeps working. Own certificate.
+  # The bare domain serves the dashboard; www and admin redirect (301) to it. app.<domain> keeps working. Own certificate.
   # Only names that resolve to this host are served. Other sites' status codes are recorded before and after.
   need_env; d="$(nginx_dir)"; dom="$(domain)"; tmp="$(mktemp -d)"; names=()
   appip="$(getent ahostsv4 "app.$dom" | awk 'NR==1{print $1}')"
@@ -330,7 +369,7 @@ server {
     listen 80;
     server_name $sn;
     location /.well-known/acme-challenge/ { root $acme_root; }
-    location / { return 302 https://$dom\$request_uri; }
+    location / { return 301 https://$dom\$request_uri; }
 }
 ROOTHTTP
   put_ours "$d/ddotmail-root-http.conf" "$tmp/ddotmail-root-http.conf"
@@ -348,7 +387,7 @@ server {
     ssl_certificate_key /etc/letsencrypt/live/ddotmail-root/privkey.pem;
     client_max_body_size 1m;
     server_tokens off;
-    add_header Strict-Transport-Security "max-age=31536000" always;
+    add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
     location / {
         proxy_pass http://127.0.0.1:4500;
         proxy_http_version 1.1;
@@ -368,7 +407,7 @@ server {
     ssl_certificate     /etc/letsencrypt/live/ddotmail-root/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/ddotmail-root/privkey.pem;
     server_tokens off;
-    location / { return 302 https://$dom\$request_uri; }
+    location / { return 301 https://$dom\$request_uri; }
 }
 ROOTSSL2
   fi
@@ -399,21 +438,44 @@ use-root)
   ;;
 
 verify-first)
-  # Bootstrap only: while no sending provider exists, lets the very first account finish sign-up. It marks that account's
-  # email as verified ONLY when exactly one account exists in the whole database. With two or more accounts it refuses.
+  # Bootstrap only: while no sending provider can deliver the first verification email, lets the very first account
+  # finish sign-up. ONLY when exactly one account exists in the whole database it marks that account's email as
+  # verified and, while no platform admin exists yet, makes it the platform admin. With two or more accounts it refuses.
   need_env
   pg() { docker exec -e PGPASSWORD="$(val DB_OWNER_PASSWORD)" ddotmail-postgres psql -U ddotmail_owner -d ddotmail -tA -v ON_ERROR_STOP=1 "$@"; }
   n="$(pg -c 'select count(*) from users')"
   echo "accounts in the database: $n"
   [ "$n" = 1 ] || { echo "refused: this step only works while exactly one account exists" >&2; exit 1; }
-  if [ "$(pg -c 'select email_verified from users')" = t ]; then echo "the account is already verified"; exit 0; fi
-  pg -c "update users set email_verified = true, updated_at = now() where (select count(*) from users) = 1" >/dev/null
   mask="$(pg -c "select left(split_part(email,'@',1),1) || '***@' || left(split_part(email,'@',2),1) || '***' from users")"
-  echo "verified the only account: $mask"
+  if [ "$(pg -c 'select email_verified from users')" = t ]; then echo "the account is already verified"; else
+    pg -c "update users set email_verified = true, updated_at = now() where (select count(*) from users) = 1" >/dev/null
+    echo "verified the only account: $mask"
+  fi
+  if [ "$(pg -c "select count(*) from information_schema.columns where table_name = 'users' and column_name = 'is_platform_admin'")" = 1 ] \
+     && [ "$(pg -c 'select count(*) from users where is_platform_admin')" = 0 ]; then
+    pg -c "update users set is_platform_admin = true, updated_at = now() where (select count(*) from users) = 1" >/dev/null
+    pg -c "insert into audit_logs (id, actor_type, action, target_type, target_id, metadata) select gen_random_uuid(), 'system', 'admin.user.platform_admin_granted', 'user', id::text, '{\"via\":\"ops verify-first\"}' from users" >/dev/null
+    echo "made it the platform admin: $mask (set up two-factor at /account/security, then open /admin)"
+  fi
+  ;;
+
+admin-first)
+  # Bootstrap only: makes the OLDEST verified account a platform admin, and only while no platform admin exists.
+  # With an admin already present it refuses. The admin must still enrol TOTP 2FA before the panel opens.
+  need_env
+  pg() { docker exec -e PGPASSWORD="$(val DB_OWNER_PASSWORD)" ddotmail-postgres psql -U ddotmail_owner -d ddotmail -tA -v ON_ERROR_STOP=1 "$@"; }
+  n="$(pg -c 'select count(*) from users where is_platform_admin')"
+  [ "$n" = 0 ] || { echo "refused: a platform admin already exists (grant more from the admin panel)" >&2; exit 1; }
+  id="$(pg -c 'select id from users where email_verified and disabled_at is null order by created_at, id limit 1')"
+  [ -n "$id" ] || { echo "refused: no verified account yet" >&2; exit 1; }
+  pg -c "update users set is_platform_admin = true, updated_at = now() where id = '$id' and not exists (select 1 from users where is_platform_admin)" >/dev/null
+  pg -c "insert into audit_logs (id, actor_type, action, target_type, target_id, metadata) values (gen_random_uuid(), 'system', 'admin.user.platform_admin_granted', 'user', '$id', '{\"via\":\"ops admin-first\"}')" >/dev/null
+  mask="$(pg -c "select left(split_part(email,'@',1),1) || '***@' || left(split_part(email,'@',2),1) || '***' from users where id = '$id'")"
+  echo "platform admin granted to the oldest verified account: $mask (enrol 2FA, then open /admin)"
   ;;
 
 diag)
-  # Read-only: why would a DdotMail name end up on another site? Prints only routing-related directives of other sites
+  # Read-only: why would a DdotsMail name end up on another site? Prints only routing-related directives of other sites
   # (names, listen, default_server, return, map, ssl_certificate paths), never whole files.
   dom="$(domain)"; conf="$(nginx -T 2>/dev/null || true)"; vip="$(getent ahostsv4 "app.$dom" | awk 'NR==1{print $1}')"
   echo "== nginx version"; nginx -v 2>&1
@@ -437,6 +499,72 @@ diag)
     if command -v dig >/dev/null; then printf ' 1.1.1.1=%s 8.8.8.8=%s' "$(dig +short +time=3 +tries=1 @1.1.1.1 "$h" A | tr '\n' ',')" "$(dig +short +time=3 +tries=1 @8.8.8.8 "$h" A | tr '\n' ',')"; fi
     echo
   done
+  ;;
+
+mailcheck)
+  # Read-only: can this host deliver mail directly? Outbound port 25 to big receivers, reverse DNS, blocklists, and
+  # whether anything already listens on 25. Opens nothing, changes nothing, sends no mail (connects, reads the banner, QUIT).
+  ip4="$(ip -4 route get 1.1.1.1 2>/dev/null | sed -n 's/.* src \([0-9.]*\).*/\1/p' | head -1)"
+  ip6="$(ip -6 route get 2606:4700:4700::1111 2>/dev/null | sed -n 's/.* src \([0-9a-f:]*\).*/\1/p' | head -1)"
+  echo "== host"; echo "hostname -f: $(hostname -f 2>/dev/null || hostname)"; echo "ipv4: ${ip4:-none}"; echo "ipv6: ${ip6:-none}"
+  echo "== reverse DNS (PTR)"
+  for a in $ip4 $ip6; do echo "$a -> $(getent hosts "$a" | awk '{print $2}' | head -1)"; done
+  echo "== outbound SMTP banners (port 25 unless noted; 'blocked' = no TCP connection in 8s)"
+  smtp_banner() {
+    local h="$1" p="$2" out
+    out="$(timeout 10 bash -c "exec 3<>/dev/tcp/$h/$p || exit 9; IFS= read -r -t 8 l <&3; printf '%s' \"\$l\"; printf 'QUIT\r\n' >&3" 2>/dev/null | tr -d '\r' | cut -c1-90)" || true
+    printf '%-40s %s\n' "$h:$p" "${out:-blocked}"
+  }
+  for h in gmail-smtp-in.l.google.com alt1.gmail-smtp-in.l.google.com outlook-com.olc.protection.outlook.com mta5.am0.yahoodns.net mx1.mail.icloud.com; do smtp_banner "$h" 25; done
+  smtp_banner smtp.gmail.com 587
+  echo "== something already listening on port 25 here? (process names only)"
+  ss -ltnpH 'sport = :25' 2>/dev/null | sed -n 's/.*users:(("\([^"]*\)".*/\1/p' | sort -u | sed 's/^/listener: /' || true
+  ss -ltnH 'sport = :25' 2>/dev/null | grep -q . || echo "nothing listens on 25"
+  echo "== ufw rules for 25"; ufw status 2>/dev/null | grep -E '^25(/| )' || echo "no ufw rule for 25"
+  echo "== blocklists (this host's resolver; Spamhaus answers 127.255.255.x when it refuses the resolver)"
+  if [ -n "$ip4" ]; then
+    rev="$(awk -F. '{print $4"."$3"."$2"."$1}' <<<"$ip4")"
+    for z in zen.spamhaus.org bl.spamcop.net b.barracudacentral.org psbl.surriel.com bl.mailspike.net dnsbl-1.uceprotect.net dnsbl-2.uceprotect.net ix.dnsbl.manitu.net all.s5h.net; do
+      printf '%-26s %s\n' "$z" "$(getent ahostsv4 "$rev.$z" | awk 'NR==1{print "LISTED " $1}' || true)"
+    done | sed 's/ $/ clean/'
+  fi
+  ;;
+
+dkim-init)
+  # Creates the platform domain's DKIM key once (never replaced) in the ddotmail_dkim volume, readable by the containers'
+  # node user only, and prints the public TXT record to publish. The private key never leaves this host.
+  dom="$(domain)"; sel="$(val PLATFORM_DKIM_SELECTOR)"; sel="${sel:-ddotmail}"
+  docker volume create --label project=ddotmail ddotmail_dkim >/dev/null
+  kv() { docker run --rm -i --label project=ddotmail -v ddotmail_dkim:/k --entrypoint sh postgres:16-alpine -c "$1"; }
+  if kv "test -s /k/$dom.pem"; then echo "key exists in volume ddotmail_dkim (left untouched)"; else
+    tmp="$(mktemp -d)"; trap 'rm -f "$tmp/k.pem"; rmdir "$tmp" 2>/dev/null' EXIT
+    ( umask 077; openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out "$tmp/k.pem" 2>/dev/null )
+    kv "umask 077; cat > /k/$dom.pem.tmp && chown 1000:1000 /k/$dom.pem.tmp && chmod 400 /k/$dom.pem.tmp && mv /k/$dom.pem.tmp /k/$dom.pem" < "$tmp/k.pem"
+    echo "key created in volume ddotmail_dkim"
+  fi
+  echo "== publish this TXT record"
+  printf '%s._domainkey.%s TXT "v=DKIM1; k=rsa; p=%s"\n' "$sel" "$dom" \
+    "$(kv "cat /k/$dom.pem" | openssl pkey -pubout -outform DER 2>/dev/null | base64 -w0)"
+  echo "restart the api and worker (deploy workflow, same tag) so the worker loads the key"
+  ;;
+
+bounce-open)
+  # Opens inbound port 25 for the receive-only bounce listener (one UFW rule, then the worker with the public override).
+  need_env
+  if ss -ltnH 'sport = :25' 2>/dev/null | grep -q . && ! docker port ddotmail-worker 4506 2>/dev/null | grep -q ':25$'; then
+    echo "refused: something else already listens on port 25 on this host" >&2; ss -ltnpH 'sport = :25' | sed -n 's/.*users:(("\([^"]*\)".*/listener: \1/p' >&2; exit 1
+  fi
+  ufw allow 25/tcp comment 'ddotmail bounces'
+  docker compose -p ddotmail --env-file deploy/.env -f deploy/compose.prod.yml -f deploy/compose.bounce-public.yml up -d worker
+  sleep 5
+  docker ps --filter name=ddotmail-worker --format '{{.Names}}\t{{.Status}}\t{{.Ports}}'
+  ;;
+
+bounce-close)
+  need_env
+  C up -d worker
+  ufw delete allow 25/tcp || true
+  docker ps --filter name=ddotmail-worker --format '{{.Names}}\t{{.Status}}\t{{.Ports}}'
   ;;
 
 smtp-open)

@@ -30,6 +30,9 @@ export function isDefinitelyNotAccepted(
 ): boolean {
   if (r.httpStatus === 429 || r.httpStatus === 503) return true;
   if (/^smtp_4\d\d$/.test(r.code)) return true;
+  // Direct delivery could not open an SMTP session at all (or was throttled before connecting).
+  if (['mx_unreachable', 'mx_tls_failed', 'dns_error', 'domain_rate_limited'].includes(r.code))
+    return true;
   return /Throttl|TooManyRequests|LimitExceeded/.test(r.code);
 }
 

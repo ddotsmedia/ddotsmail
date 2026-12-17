@@ -1,10 +1,31 @@
 # Webhooks
 
-Add an endpoint in the dashboard and choose the events you want. DdotMail sends a `POST` with a JSON body for each event.
+Add an endpoint in the dashboard and choose the events you want. DdotsMail sends a `POST` with a JSON body for each event.
 
 ## Events
 
 `queued`, `sent`, `delivered`, `deferred`, `bounced`, `complained`, `opened`, `clicked`, `suppressed`, `failed`.
+
+A `sent` event from direct delivery includes `acceptance` (`destination_accepted` or `accepted_unknown`) in `data`. See [what sent and delivered mean](sending.html#what-sent-and-delivered-mean).
+
+## Payload
+
+Every delivery has the same envelope. `data` carries the message and recipient ids, the address, and event-specific fields (for example the bounce type on `bounced`).
+
+```json
+{
+  "id": "1b9d6bcd-bbfd-4b2d-9b5d-ab8dfbbd4bed",
+  "type": "delivered",
+  "created_at": "2026-12-16T10:15:30.000Z",
+  "data": {
+    "email_id": "6f1c0e2a-...",
+    "recipient_id": "a3d2c9e4-...",
+    "to": "you@example.com",
+    "project_id": "...",
+    "environment_id": "..."
+  }
+}
+```
 
 ## Headers
 
@@ -33,4 +54,4 @@ export function verify(secret, header, rawBody, toleranceSec = 300) {
 
 ## Delivery
 
-Answer with any `2xx` quickly. Other answers and timeouts are retried with growing delays. An endpoint that keeps failing is disabled and you are told in the dashboard. Endpoint URLs must be public HTTPS addresses; private and internal addresses are refused.
+Answer with any `2xx` quickly. Other answers and timeouts are retried up to 8 attempts in total, after delays of 30 seconds, 2 minutes, 10 minutes, 1 hour, 3 hours, 6 hours and 12 hours. An endpoint that fails 20 deliveries in a row is disabled and you are told in the dashboard; any success resets the count. Test events and manual replay are not available yet. Endpoint URLs must be public HTTPS addresses; private and internal addresses are refused.

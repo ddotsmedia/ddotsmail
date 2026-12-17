@@ -1,6 +1,6 @@
-# DdotMail documentation
+# DdotsMail documentation
 
-DdotMail sends transactional email through your own domains and tells you what happened to every message.
+DdotsMail sends transactional email through your own domains and tells you what happened to every message.
 
 - [Quickstart](quickstart.html): send your first email in five minutes.
 - [Authentication](authentication.html): API keys, scopes and environments.

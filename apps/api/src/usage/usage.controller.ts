@@ -15,6 +15,7 @@ import {
   type OrgUser,
   type Principal,
 } from '../access/access.js';
+import { countRecipientsSince, getEntitlements } from '@ddotmail/engine';
 import { DB } from '../auth/tokens.js';
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -94,5 +95,49 @@ export class ApiUsageController {
   get(@CurrentPrincipal() p: Principal, @Query() q: Q) {
     if (p.type !== 'api_key') throw new UnauthorizedException();
     return query(this.db, p.orgId, p.projectId, parse(q));
+  }
+}
+
+/** Dashboard: the org's plan, allowance used this period and today, and sending status. */
+@Controller('v1/orgs/:orgId/plan')
+export class OrgPlanController {
+  constructor(@Inject(DB) private readonly db: Db) {}
+  @Get()
+  @RequirePermission('org:read')
+  get(@CurrentOrgUser() u: OrgUser) {
+    const now = new Date();
+    return withTenant(this.db, { orgId: u.orgId, userId: u.userId }, async (tx) => {
+      const ent = await getEntitlements(tx, u.orgId, now);
+      const dayStart = new Date(
+        Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()),
+      );
+      // One transaction = one connection: run the queries one after another.
+      const usedPeriod = await countRecipientsSince(tx, u.orgId, ent.periodStart);
+      const usedToday = await countRecipientsSince(tx, u.orgId, dayStart);
+      const [org] = await tx
+        .select({
+          suspendedAt: schema.organizations.suspendedAt,
+          reason: schema.organizations.suspensionReason,
+        })
+        .from(schema.organizations)
+        .where(eq(schema.organizations.id, u.orgId));
+      const [plan] = await tx
+        .select({ name: schema.plans.name })
+        .from(schema.plans)
+        .where(eq(schema.plans.code, ent.planCode));
+      return {
+        data: {
+          plan: { code: ent.planCode, name: plan?.name ?? ent.planCode, source: ent.source },
+          included_emails: ent.includedEmails,
+          daily_emails: ent.dailyEmails,
+          period_start: ent.periodStart.toISOString(),
+          period_end: ent.periodEnd.toISOString(),
+          used_this_period: usedPeriod,
+          used_today: usedToday,
+          suspended: Boolean(org?.suspendedAt),
+          suspension_reason: org?.suspendedAt ? (org.reason ?? null) : null,
+        },
+      };
+    });
   }
 }

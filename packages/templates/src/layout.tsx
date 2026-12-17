@@ -12,7 +12,7 @@ export function Layout({ preview, children }: { preview: string; children: React
           style={{ maxWidth: 520, margin: '24px auto', backgroundColor: '#fff', padding: 24 }}
         >
           <Section>{children}</Section>
-          <Text style={{ color: '#8a8f98', fontSize: 12 }}>Sent by DdotMail</Text>
+          <Text style={{ color: '#8a8f98', fontSize: 12 }}>Sent by DdotsMail</Text>
         </Container>
       </Body>
     </Html>

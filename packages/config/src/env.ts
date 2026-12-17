@@ -42,10 +42,52 @@ export const envSchema = z.object({
   SMTP_RELAY_USER: z.string().min(1).optional(),
   SMTP_RELAY_PASS: z.string().min(1).optional(),
   SMTP_RELAY_SECURE: z.enum(['true', 'false']).default('false'),
-  /** Comma-separated priority order of configured providers: resend, ses, sendgrid, smtp. */
-  PROVIDER_ORDER: z.string().default('resend,ses,sendgrid,smtp'),
+  /**
+   * Comma-separated priority order of configured providers: direct, resend, ses, sendgrid, smtp.
+   * `direct` is DdotsMail's own delivery (MX lookup + SMTP); the others are optional fallbacks.
+   */
+  PROVIDER_ORDER: z.string().default('direct,resend,ses,sendgrid,smtp'),
+  /** Own delivery straight to recipients' mail servers (no third-party provider). Default: on in production, off in dev/test. */
+  DIRECT_DELIVERY: z.enum(['true', 'false']).optional(),
+  /** EHLO name; must equal the server IP's PTR record. Default mail.BASE_DOMAIN. */
+  MAIL_HOSTNAME: z
+    .string()
+    .regex(/^[a-z0-9.-]+$/i)
+    .optional(),
+  /** Domain of every Return-Path; its MX must point at MAIL_HOSTNAME. Default bounces.BASE_DOMAIN. */
+  BOUNCE_DOMAIN: z
+    .string()
+    .regex(/^[a-z0-9.-]+$/i)
+    .optional(),
+  /** Port of the worker's receive-only bounce listener; 0 turns it off. */
+  BOUNCE_SMTP_PORT: z.coerce.number().int().min(0).max(65535).default(PORTS.bounceMx),
+  /** Only deliver over STARTTLS (default: opportunistic TLS, like other public MTAs). */
+  DIRECT_REQUIRE_TLS: z.enum(['true', 'false']).default('false'),
+  /** Messages per destination domain per minute (big mailbox providers get tighter caps). */
+  DIRECT_PER_DOMAIN_PER_MINUTE: z.coerce.number().int().min(1).default(120),
+  /** Directory with `<BASE_DOMAIN>.pem`: DKIM key of the platform's own domain (account emails). */
+  DKIM_KEY_DIR: z.string().min(1).optional(),
+  PLATFORM_DKIM_SELECTOR: z
+    .string()
+    .regex(/^[a-z0-9-]+$/i)
+    .default('ddotmail'),
   /** Svix signing secret of the Resend webhook; the inbound endpoint is disabled when unset. */
   RESEND_WEBHOOK_SECRET: z.string().min(1).optional(),
+  /** From address of account emails (verification, password reset). Default: DdotsMail <no-reply@BASE_DOMAIN>. */
+  AUTH_EMAIL_FROM: z.string().min(3).optional(),
+  /** Comma-separated verified emails that are platform admins (bootstrap; no DB flag needed). */
+  PLATFORM_ADMIN_EMAILS: z.string().optional(),
+  /** Platform admins must have TOTP 2FA (default true). Only set false on a local dev machine. */
+  ADMIN_REQUIRE_2FA: z.enum(['true', 'false']).default('false'),
+  /** Social login. A provider's button appears only when both its client id and secret are set. */
+  GOOGLE_CLIENT_ID: z.string().min(1).optional(),
+  GOOGLE_CLIENT_SECRET: z.string().min(1).optional(),
+  GITHUB_CLIENT_ID: z.string().min(1).optional(),
+  GITHUB_CLIENT_SECRET: z.string().min(1).optional(),
+  MICROSOFT_CLIENT_ID: z.string().min(1).optional(),
+  MICROSOFT_CLIENT_SECRET: z.string().min(1).optional(),
+  /** Entra tenant for Microsoft sign-in: common (any account), organizations, consumers or a tenant id. */
+  MICROSOFT_TENANT_ID: z.string().min(1).default('common'),
   /** Bearer token for GET /metrics on the API; the endpoint is disabled (404) when unset. */
   METRICS_TOKEN: z.string().min(16).optional(),
   REDIS_URL: z.string().url().default(`redis://127.0.0.1:${PORTS.redis}`),
@@ -79,6 +121,25 @@ function withoutBlanks(
   );
 }
 
+/** Lower-cased bootstrap admin emails from PLATFORM_ADMIN_EMAILS. */
+export function platformAdminEmails(env: Pick<Env, 'PLATFORM_ADMIN_EMAILS'>): string[] {
+  return (env.PLATFORM_ADMIN_EMAILS ?? '')
+    .split(',')
+    .map((e) => e.trim().toLowerCase())
+    .filter((e) => e.includes('@'));
+}
+
+/** Which sending providers have credentials (names only, never values). */
+export function configuredProviders(env: Env): { name: string; configured: boolean }[] {
+  return [
+    { name: 'direct', configured: directDeliveryEnabled(env) },
+    { name: 'resend', configured: Boolean(env.RESEND_API_KEY) },
+    { name: 'ses', configured: Boolean(env.SES_REGION && env.SES_ACCESS_KEY_ID) },
+    { name: 'sendgrid', configured: Boolean(env.SENDGRID_API_KEY) },
+    { name: 'smtp', configured: Boolean(env.SMTP_RELAY_HOST) },
+  ];
+}
+
 export function parseEnv(source: Record<string, string | undefined> = process.env): Env {
   const result = envSchema.safeParse(withoutBlanks(source));
   if (!result.success) {
@@ -93,6 +154,19 @@ export function parseEnv(source: Record<string, string | undefined> = process.en
     throw new Error('Invalid environment: AUTH_SECRET is required in production');
   }
   return env;
+}
+
+/** Direct delivery is the production default; dev and test use the simulator unless asked. */
+export function directDeliveryEnabled(env: Pick<Env, 'NODE_ENV' | 'DIRECT_DELIVERY'>): boolean {
+  return env.DIRECT_DELIVERY ? env.DIRECT_DELIVERY === 'true' : env.NODE_ENV === 'production';
+}
+
+/** Direct delivery names derived from BASE_DOMAIN unless set. */
+export function mailNames(env: Pick<Env, 'BASE_DOMAIN' | 'MAIL_HOSTNAME' | 'BOUNCE_DOMAIN'>) {
+  return {
+    ehloName: env.MAIL_HOSTNAME ?? `mail.${env.BASE_DOMAIN}`,
+    bounceDomain: env.BOUNCE_DOMAIN ?? `bounces.${env.BASE_DOMAIN}`,
+  };
 }
 
 /** Dev/test-only fallback so local runs work without a .env file. Never used in production. */

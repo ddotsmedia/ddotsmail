@@ -58,10 +58,15 @@ describe('access rules', () => {
     expect(missing).toEqual([]);
   });
 
-  it('only health, auth and the signed provider webhook are public', () => {
+  it('only health, auth, the signed provider webhook and platform info are public', () => {
     const pub = routes.filter((r) => r.rule?.kind === 'public').map((r) => r.controller);
     expect(new Set(pub)).toEqual(
-      new Set(['HealthController', 'AuthController', 'InboundWebhooksController']),
+      new Set([
+        'HealthController',
+        'AuthController',
+        'InboundWebhooksController',
+        'PublicPlatformController',
+      ]),
     );
   });
 
@@ -77,6 +82,15 @@ describe('access rules', () => {
   it('unauthenticated requests get 401 on every protected route', async () => {
     for (const r of routes.filter((x) => x.rule && x.rule.kind !== 'public')) {
       expect((await call(undefined, r)).status, `${r.method} ${r.path}`).toBe(401);
+    }
+  });
+
+  it('non-admins, org owners included, get 404 on every platform admin route', async () => {
+    const admin = routes.filter((x) => x.rule?.kind === 'platform_admin');
+    expect(admin.length).toBeGreaterThan(20);
+    for (const r of admin) {
+      for (const c of [sessions.owner, outsider])
+        expect((await call(c, r)).status, `${r.method} ${r.path}`).toBe(404);
     }
   });
 

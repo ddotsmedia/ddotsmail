@@ -76,7 +76,7 @@ export class DdotMail {
     opts: ClientOptions = {},
   ) {
     if (!apiKey) throw new Error('DdotMail: an API key is required');
-    this.base = (opts.baseUrl ?? 'http://localhost:4500').replace(/\/+$/, '');
+    this.base = (opts.baseUrl ?? 'https://api.ddotsmail.com').replace(/\/+$/, '');
     this.doFetch = opts.fetch ?? (globalThis.fetch as unknown as FetchFn);
     this.timeoutMs = opts.timeoutMs ?? 30_000;
     this.maxRetries = opts.maxRetries ?? 2;

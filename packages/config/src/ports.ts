@@ -1,4 +1,4 @@
-/** Dev port map. Everything binds 127.0.0.1 inside 4500-4519 (reserved for DdotMail). */
+/** Dev port map. Everything binds 127.0.0.1 inside 4500-4519 (reserved for DdotsMail). */
 export const PORTS = {
   api: 4500,
   dashboard: 4501,
@@ -6,6 +6,8 @@ export const PORTS = {
   worker: 4503,
   smtpSubmission: 4504,
   smtpTls: 4505,
+  /** Receive-only bounce listener in the worker (public 25 in production through an override). */
+  bounceMx: 4506,
   postgres: 4510,
   redis: 4511,
   mailpitSmtp: 4512,

@@ -1,0 +1,9 @@
+# Publishes the worker's receive-only bounce listener on public port 25 (MX of bounces.<domain>).
+# DO NOT USE until the owner has approved the UFW rule for 25 (ops.sh bounce-open does both).
+# Docker-published ports bypass UFW, so merely adding this file opens the port to the internet.
+# The listener accepts only signed per-recipient bounce addresses and fbl/abuse/postmaster at the
+# bounce domain, never relays and never stores message bodies.
+services:
+  worker:
+    ports:
+      - '25:4506'

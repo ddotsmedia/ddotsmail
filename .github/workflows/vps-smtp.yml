@@ -1,6 +1,8 @@
 name: vps-smtp
 
 # Opens or closes the public SMTP ports 465 and 587 (two new UFW rules, then the gateway with the public override).
+# Also runs the direct-delivery actions: dkim-init (platform DKIM key, printed TXT record), bounce-open/bounce-close
+# (inbound 25 for the bounce listener). Same as vps-mail.yml, which GitHub has not registered.
 # Needs the smtp certificate from vps-web first. Separate environment so it can have its own required reviewers.
 # Manual only.
 on:
@@ -9,7 +11,7 @@ on:
       action:
         type: choice
         required: true
-        options: [open, close]
+        options: [open, close, dkim-init, bounce-open, bounce-close]
       confirm:
         description: 'Type YES to confirm'
         type: string
@@ -32,7 +34,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/vps
         with:
-          command: smtp-${{ inputs.action }}
+          command: ${{ (inputs.action == 'open' || inputs.action == 'close') && format('smtp-{0}', inputs.action) || inputs.action }}
           host: ${{ secrets.VPS_HOST }}
           user: ${{ secrets.VPS_USER }}
           key: ${{ secrets.VPS_SSH_KEY }}

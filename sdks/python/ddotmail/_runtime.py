@@ -24,7 +24,7 @@ def _default_transport(method, url, headers, body, timeout):
 
 
 class Runtime:
-    def __init__(self, api_key, base_url="http://localhost:4500", timeout=30, max_retries=2, transport=None):
+    def __init__(self, api_key, base_url="https://api.ddotsmail.com", timeout=30, max_retries=2, transport=None):
         if not api_key:
             raise ValueError("DdotMail: an API key is required")
         self._key = api_key

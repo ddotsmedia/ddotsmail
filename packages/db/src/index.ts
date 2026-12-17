@@ -20,5 +20,6 @@ export {
   gt,
   lte,
   gte,
+  ilike,
 } from 'drizzle-orm';
 export * from './migrate-status.js';

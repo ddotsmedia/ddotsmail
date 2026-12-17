@@ -167,7 +167,7 @@ export function buildOpenApi(): Record<string, unknown> {
   return {
     openapi: '3.1.0',
     info: {
-      title: 'DdotMail API',
+      title: 'DdotsMail API',
       version: '1.0.0',
       description:
         'Send and track email. Authenticate with an API key: `Authorization: Bearer ddm_...`. Send requests accept an `Idempotency-Key` header.',
@@ -175,7 +175,7 @@ export function buildOpenApi(): Record<string, unknown> {
     servers: [
       {
         url: '{baseUrl}/v1',
-        variables: { baseUrl: { default: 'http://localhost:4500' } },
+        variables: { baseUrl: { default: 'https://api.ddotsmail.com' } },
       },
     ],
     paths: Object.fromEntries(Object.entries(paths).sort(([a], [b]) => (a < b ? -1 : 1))),
