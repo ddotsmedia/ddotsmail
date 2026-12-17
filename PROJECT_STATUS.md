@@ -90,3 +90,4 @@ Versions: latest stable; TS 7 / NestJS 12 fall back to TS 6 / NestJS 11 only if 
 - Root domain serves the dashboard: EXTRA_TRUSTED_ORIGINS (strict exact https origins), nginx-root serves root, www/admin 302 to root, use-root verb (PR 19)
 - vps-account workflow (verify-first): verifies the only account while no mail provider exists; refuses with 2+ accounts (PR 21)
 - vps-status 'diag': read-only routing diagnosis (abh.best catch-all, SNI tests, public resolvers) (PR 20)
+- DM-001 (sonnet): build commit and version embedded as OCI labels (images.yml build args, label check, digest in run summary); deploy/scripts/revision.sh prints sha, version and digest per container in vps status and after deploy; deploy.yml reads expected commit and digest from GHCR, then verifies running containers. Needs v0.1.15 images to carry labels (older tags have none). config tests 32 pass, lint and typecheck clean. old_tags list in ops.sh unaffected.

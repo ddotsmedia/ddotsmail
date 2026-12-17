@@ -117,6 +117,7 @@ status)
   echo "== ddotmail volumes and network"; docker volume ls --format '{{.Name}}' | grep '^ddotmail' || echo none; docker network ls --format '{{.Name}}' | grep '^ddotmail' || echo none
   echo "== listening: 4500-4519, 465, 587"; ss -ltn | awk 'NR==1 || $4 ~ /:(45[01][0-9]|465|587)$/'
   if [ -f deploy/.env ]; then echo "== release"; echo "TAG=$(val TAG)"; fi
+  echo "== revision (source commit and image digest of the running containers)"; bash deploy/scripts/revision.sh || true
   echo "== health"
   for u in 4501/healthz 4501/readyz 4500/ 4502/ 4504/healthz; do
     printf '%s ' "$u"; curl -s -o /dev/null -m 4 -w '%{http_code}\n' "http://127.0.0.1:$u" || echo down

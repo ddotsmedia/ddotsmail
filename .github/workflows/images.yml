@@ -47,7 +47,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Build
-        run: docker build -f ${{ matrix.file }} ${{ matrix.args }} -t ddotmail-${{ matrix.name }}:ci .
+        run: |
+          docker build -f ${{ matrix.file }} ${{ matrix.args }} \
+            --build-arg GIT_SHA=${{ github.sha }} --build-arg VERSION="${{ inputs.tag || 'ci' }}" \
+            -t ddotmail-${{ matrix.name }}:ci .
+      - name: Revision label matches the commit
+        run: |
+          rev=$(docker image inspect ddotmail-${{ matrix.name }}:ci --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}')
+          echo "${{ matrix.name }} revision label: $rev"
+          test "$rev" = "${{ github.sha }}"
       - name: Size budget
         run: |
           bytes=$(docker image inspect ddotmail-${{ matrix.name }}:ci --format '{{.Size}}')
@@ -71,3 +79,5 @@ jobs:
           dest=ghcr.io/${{ github.repository_owner }}/ddotmail-${{ matrix.name }}:${{ inputs.tag }}
           docker tag ddotmail-${{ matrix.name }}:ci "$dest"
           docker push "$dest"
+          echo "pushed $dest digest: $(docker inspect --format '{{ index .RepoDigests 0 }}' "$dest")"
+          echo "- ${{ matrix.name }} ${{ inputs.tag }} at ${{ github.sha }}: $(docker inspect --format '{{ index .RepoDigests 0 }}' "$dest")" >> "$GITHUB_STEP_SUMMARY"

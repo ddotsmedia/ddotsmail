@@ -12,7 +12,10 @@ COPY . .
 RUN pnpm install --frozen-lockfile --filter @ddotmail/dashboard... && pnpm --filter @ddotmail/dashboard... build
 
 FROM ${NODE_IMAGE} AS runtime
-LABEL project=ddotmail service=dashboard
+ARG GIT_SHA=unknown
+ARG VERSION=dev
+LABEL project=ddotmail service=dashboard org.opencontainers.image.revision=${GIT_SHA} org.opencontainers.image.version=${VERSION}
+ENV DDOTMAIL_REVISION=${GIT_SHA} DDOTMAIL_VERSION=${VERSION}
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=4501 HOSTNAME=0.0.0.0
 WORKDIR /app
 COPY --from=build --chown=node:node /repo/apps/dashboard/.next/standalone ./
