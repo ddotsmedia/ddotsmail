@@ -603,6 +603,7 @@
   font-size: 0.85rem;
 }
 .up,
+.degraded,
 .down,
 .unknown {
   width: 10px;
@@ -612,6 +613,9 @@
 }
 .up {
   background: #1f9d55;
+}
+.degraded {
+  background: #d9a406;
 }
 .down {
   background: #d64545;

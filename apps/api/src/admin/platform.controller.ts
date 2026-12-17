@@ -19,6 +19,7 @@ import { ZodPipe } from '../access/zod.pipe.js';
 import { ADMIN_OPTS } from '../auth/tokens.js';
 import type { AdminOpts } from './admin-opts.js';
 import { adminAudit, adminDb, optUuid, page, uuid404 } from './common.js';
+import { computeServiceHealth } from './service-health.js';
 import { getSetting, isSignupOpen, putSetting, type Announcement } from './settings.js';
 
 const settingsBody = z
@@ -415,6 +416,7 @@ function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
 /** Public: the current announcement banner and the active plan catalogue. */
 @Controller('v1/platform')
 export class PublicPlatformController {
+  private healthCache?: { at: number; data: Awaited<ReturnType<typeof computeServiceHealth>> };
   constructor(@Inject(ADMIN_OPTS) private readonly opts: AdminOpts) {}
 
   /** Whether account emails can be delivered (a sending provider is configured). */
@@ -427,6 +429,18 @@ export class PublicPlatformController {
         socialProviders: this.opts.socialProviders ?? [],
       },
     };
+  }
+
+  /** Coarse delivery-side health for the public status page: states only, no tenant data. */
+  @Get('health')
+  @Public()
+  async health() {
+    if (!this.opts.db) return { data: [] };
+    // Short cache: this is public and unauthenticated, so page views must not multiply DB queries.
+    const now = Date.now();
+    if (!this.healthCache || now - this.healthCache.at > 5000)
+      this.healthCache = { at: now, data: await computeServiceHealth(this.opts.db) };
+    return { data: this.healthCache.data };
   }
 
   @Get('announcement')
