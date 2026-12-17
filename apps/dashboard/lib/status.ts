@@ -41,9 +41,13 @@ async function deliveryHealth(
   fetchImpl: Fetch,
   timeoutMs: number,
 ): Promise<ComponentStatus[]> {
-  const fallback = ['Database', 'Delivery worker', 'Send queue', 'Email delivery', 'Customer webhooks'].map(
-    (name) => ({ name, state: 'unknown' as const }),
-  );
+  const fallback = [
+    'Database',
+    'Delivery worker',
+    'Send queue',
+    'Email delivery',
+    'Customer webhooks',
+  ].map((name) => ({ name, state: 'unknown' as const }));
   try {
     const res = await fetchImpl(`${apiBase}/v1/platform/health`, {
       signal: AbortSignal.timeout(timeoutMs),

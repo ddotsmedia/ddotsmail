@@ -7,7 +7,8 @@ import s from '../../landing.module.css';
 export const metadata: Metadata = pageMetadata({
   path: '/status',
   title: 'Status',
-  description: 'Live status of the DdotsMail email API, delivery worker, send queue, webhooks, dashboard and documentation.',
+  description:
+    'Live status of the DdotsMail email API, delivery worker, send queue, webhooks, dashboard and documentation.',
 });
 export const dynamic = 'force-dynamic';
 
