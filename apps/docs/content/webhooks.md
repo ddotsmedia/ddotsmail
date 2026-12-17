@@ -6,6 +6,8 @@ Add an endpoint in the dashboard and choose the events you want. DdotsMail sends
 
 `queued`, `sent`, `delivered`, `deferred`, `bounced`, `complained`, `opened`, `clicked`, `suppressed`, `failed`.
 
+A `sent` event from direct delivery includes `acceptance` (`destination_accepted` or `accepted_unknown`) in `data`. See [what sent and delivered mean](sending.html#what-sent-and-delivered-mean).
+
 ## Payload
 
 Every delivery has the same envelope. `data` carries the message and recipient ids, the address, and event-specific fields (for example the bounce type on `bounced`).

@@ -220,6 +220,7 @@ async function finish(
   const seen = new Set<ProcessOutcome>();
   const fan: FanOutEvent[] = [];
   const delivered: string[] = [];
+  const unknown: { id: string; address: string; code?: string }[] = [];
   await d.db.transaction(async (tx) => {
     for (const c of claimed) {
       let outcome: ProcessOutcome = 'sent';
@@ -240,6 +241,16 @@ async function finish(
         event = 'sent';
         eventKey = `sent:${c.id}`;
         outcome = 'sent';
+        // Direct delivery: record what the destination MX told us. Neither value means inbox delivery.
+        if ('smtpOutcome' in rv && rv.smtpOutcome) {
+          extra = { acceptance: rv.smtpOutcome };
+          if (rv.smtpOutcome === 'accepted_unknown')
+            unknown.push({
+              id: c.id,
+              address: c.address,
+              code: 'code' in rv ? rv.code : undefined,
+            });
+        }
         if ('delivered' in rv && rv.delivered) delivered.push(c.id);
       } else if (rv.outcome === 'permanent') {
         next = transition('sending', 'permanent_failure')!;
@@ -363,7 +374,29 @@ async function finish(
       seen.add(outcome);
     }
     await fanOutEvents(tx, fan);
-    // Direct delivery: the recipient's own server accepted the message, which is what "delivered" means.
+    // Durable diagnostic for ambiguous acceptance (kept internal: not a customer webhook event).
+    // The recipient stays `sent` and is never retried by this send.
+    for (const u of unknown)
+      await tx
+        .insert(schema.emailEvents)
+        .values({
+          organizationId: msg.organizationId,
+          projectId: msg.projectId,
+          environmentId: msg.environmentId,
+          messageId: msg.id,
+          recipientId: u.id,
+          type: 'accepted_unknown',
+          source: 'internal',
+          provider: vProvider ?? d.provider.name,
+          payload: {
+            reason: u.code ?? 'connection_lost_after_data',
+            note: 'Connection failed after the final dot, before the 250 reply. The destination may or may not have accepted the message; it was not retried.',
+          },
+          dedupeKey: `accepted_unknown:${u.id}`,
+          occurredAt: at,
+        })
+        .onConflictDoNothing();
+    // Legacy flag only: no adapter sets it any more.
     for (const id of delivered)
       await applyEvent(tx, msg.organizationId, id, {
         type: 'delivered',

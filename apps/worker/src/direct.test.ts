@@ -150,7 +150,7 @@ describe('direct delivery end to end (no third-party provider)', () => {
 
     expect(
       await waitFor(
-        async () => (await stateOf(okId)) === 'delivered' && (await stateOf(badId)) === 'failed',
+        async () => (await stateOf(okId)) === 'sent' && (await stateOf(badId)) === 'failed',
       ),
     ).toBe(true);
     expect(received).toHaveLength(1);
@@ -167,7 +167,7 @@ describe('direct delivery end to end (no third-party provider)', () => {
       .where(eq(schema.suppressions.organizationId, orgId));
     expect(sup.map((s) => [s.address, s.reason])).toEqual([['nobody@gmail.test', 'hard_bounce']]);
 
-    // Later, the receiving system sends a DSN for the delivered recipient to its VERP address.
+    // Later, the receiving system sends a DSN for the accepted recipient to its VERP address.
     const bounce = nodemailer.createTransport({
       host: '127.0.0.1',
       port: w.bouncePort()!,

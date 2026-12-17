@@ -96,7 +96,11 @@ describe('DirectMxAdapter', () => {
     seen = [];
     const r = await make().send(req(['a@one.test'], { bcc: ['secret@two.test'] }));
     expect(r.outcome).toBe('ok');
-    expect(r.perRecipient?.['a@one.test']).toMatchObject({ outcome: 'ok', delivered: true });
+    expect(r.perRecipient?.['a@one.test']).toMatchObject({
+      outcome: 'ok',
+      smtpOutcome: 'destination_accepted',
+    });
+    expect(r.perRecipient?.['a@one.test']).not.toHaveProperty('delivered');
     expect(r.perRecipient?.['secret@two.test']).toMatchObject({ outcome: 'ok' });
     expect(seen.map((s) => [s.from, s.to])).toEqual(
       expect.arrayContaining([

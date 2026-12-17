@@ -19,11 +19,36 @@ export type ProviderSendRequest = {
   recipientIds?: Record<string, string>;
 };
 
+/**
+ * What direct SMTP delivery knows about one recipient. None of these means "in the inbox":
+ * - destination_accepted: the recipient's MX answered 250 to the final dot (it took responsibility).
+ * - accepted_unknown: the connection failed after the final dot was sent and before a reply, so the
+ *   MX may or may not have accepted. Never retried automatically (a retry could duplicate the mail).
+ * - transient_rejected / permanent_rejected: the MX (or DNS) definitely did not accept the message.
+ */
+export type SmtpOutcome =
+  'destination_accepted' | 'accepted_unknown' | 'transient_rejected' | 'permanent_rejected';
+
 /** Outcome for one recipient when a provider reports recipients separately (direct delivery). */
 export type RecipientResult =
-  | { outcome: 'ok'; providerMessageId: string; delivered?: boolean }
-  | { outcome: 'transient'; code: string; retryAfterMs?: number }
-  | { outcome: 'permanent'; code: string; hardBounce?: boolean; smtpStatus?: string };
+  | {
+      outcome: 'ok';
+      providerMessageId: string;
+      /** @deprecated Providers must not claim inbox delivery; no adapter sets this any more. */
+      delivered?: boolean;
+      /** Set by direct delivery. Absent for managed providers (plain `ok` means accepted). */
+      smtpOutcome?: 'destination_accepted' | 'accepted_unknown';
+      /** Diagnostic code, set with accepted_unknown. */
+      code?: string;
+    }
+  | { outcome: 'transient'; code: string; retryAfterMs?: number; smtpOutcome?: SmtpOutcome }
+  | {
+      outcome: 'permanent';
+      code: string;
+      hardBounce?: boolean;
+      smtpStatus?: string;
+      smtpOutcome?: SmtpOutcome;
+    };
 
 /** `provider` is set by a router to name the adapter that actually produced the result. */
 export type ProviderResult = (
