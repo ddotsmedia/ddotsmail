@@ -216,3 +216,33 @@ describe('image size discipline', () => {
     expect(ops).not.toMatch(/cat deploy\/\.env|echo "\$\(val (AUTH|DB_|REDIS|METRICS)/);
   });
 });
+
+describe('build revision (DM-001)', () => {
+  const root = new URL('../../../', import.meta.url);
+  const file = (f: string) => readFileSync(new URL(f, root), 'utf8');
+  it('every image records the source commit and version as labels', () => {
+    for (const f of [
+      'deploy/docker/server.Dockerfile',
+      'apps/dashboard/Dockerfile',
+      'apps/docs/Dockerfile',
+    ]) {
+      const d = file(f);
+      expect(d, f).toMatch(/ARG GIT_SHA=unknown/);
+      expect(d, f).toMatch(/org\.opencontainers\.image\.revision=\$\{GIT_SHA\}/);
+      expect(d, f).toMatch(/org\.opencontainers\.image\.version=\$\{VERSION\}/);
+    }
+  });
+  it('images.yml passes the commit and checks the label; deploy.yml verifies the running commit', () => {
+    const images = file('.github/workflows/images.yml');
+    expect(images).toContain('--build-arg GIT_SHA=${{ github.sha }}');
+    expect(images).toContain('RepoDigests');
+    const deploy = file('.github/workflows/deploy.yml');
+    expect(deploy).toContain('org.opencontainers.image.revision');
+    expect(deploy).toContain('Verify the running containers match the expected commit');
+  });
+  it('status and deploy print the revision lines', () => {
+    expect(file('deploy/scripts/ops.sh')).toContain('deploy/scripts/revision.sh');
+    expect(file('deploy/scripts/remote-deploy.sh')).toContain('deploy/scripts/revision.sh');
+    expect(file('deploy/scripts/revision.sh')).toContain('org.opencontainers.image.revision');
+  });
+});
