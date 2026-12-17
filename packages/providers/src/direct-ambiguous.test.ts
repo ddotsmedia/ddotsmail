@@ -34,7 +34,11 @@ class FakeMx {
       if (inData) {
         received += chunk.length;
         buf = (buf + chunk.toString('binary')).slice(-8); // only the tail matters for the final dot
-        if (this.fault === 'during_data' && received > 64 * 1024) return void s.destroy();
+        if (this.fault === 'during_data' && received > 64 * 1024) {
+          // Stop reading so the client stalls on a full socket, then drop the connection.
+          s.pause();
+          return void setTimeout(() => s.destroy(), 50);
+        }
         if (buf.endsWith('\r\n.\r\n')) {
           inData = false;
           buf = '';
@@ -117,14 +121,14 @@ describe('direct SMTP: ambiguous outcomes', () => {
 
   it('failure during DATA (final dot never sent) is pre-acceptance: tries the next MX', async () => {
     const { bad, good, adapter } = await setup('during_data');
-    const r = await adapter.send(req(['a@dest.test'], 'x'.repeat(12 * 1024 * 1024)));
+    const r = await adapter.send(req(['a@dest.test'], 'x'.repeat(16 * 1024 * 1024)));
     expect(r.perRecipient?.['a@dest.test']).toMatchObject({
       outcome: 'ok',
       smtpOutcome: 'destination_accepted',
     });
     expect(bad.complete).toBe(0);
     expect(good.complete).toBe(1);
-  });
+  }, 30_000);
 
   it('disconnect after the final dot, before 250, is accepted_unknown and never tries another MX', async () => {
     const { bad, good, adapter } = await setup('after_dot_before_250');
