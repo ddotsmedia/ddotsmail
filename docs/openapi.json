@@ -1163,6 +1163,220 @@
         }
       }
     },
+    "/verifications": {
+      "post": {
+        "operationId": "startVerification",
+        "summary": "Start an email verification (sends a code, and a link if link_url is set)",
+        "x-retry-safe": false,
+        "tags": [
+          "Verifications"
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "emails:send"
+            ]
+          }
+        ],
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "from": {
+                    "type": "string",
+                    "maxLength": 320,
+                    "pattern": "^[^\\r\\n\\0]*$",
+                    "description": "Sender, on a verified domain of this project."
+                  },
+                  "to": {
+                    "description": "The address to verify.",
+                    "type": "string",
+                    "maxLength": 254,
+                    "pattern": "^[^\\r\\n\\0]*$"
+                  },
+                  "app_name": {
+                    "description": "Product name shown in the email. Default: the sender domain.",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64,
+                    "pattern": "^[^\\r\\n\\0]*$"
+                  },
+                  "link_url": {
+                    "description": "If set, the email also carries a link: this URL with ?token=… appended.",
+                    "type": "string",
+                    "maxLength": 2000
+                  },
+                  "ttl_seconds": {
+                    "default": 600,
+                    "type": "integer",
+                    "minimum": 60,
+                    "maximum": 3600
+                  }
+                },
+                "required": [
+                  "from",
+                  "to"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Success (an idempotent replay of a send returns 200). The payload is wrapped as `{ \"data\": ... }`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Error (problem+json with a stable `code`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/verifications/verify": {
+      "post": {
+        "operationId": "verifyVerification",
+        "summary": "Check a verification code or token (single use)",
+        "x-retry-safe": false,
+        "tags": [
+          "Verifications"
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "emails:send"
+            ]
+          }
+        ],
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "description": "Verification id from start. Required with `code`.",
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "code": {
+                    "type": "string",
+                    "pattern": "^\\d{6}$"
+                  },
+                  "token": {
+                    "description": "The token from the email link.",
+                    "type": "string",
+                    "minLength": 40,
+                    "maxLength": 200
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "2XX": {
+            "description": "Success (an idempotent replay of a send returns 200). The payload is wrapped as `{ \"data\": ... }`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Error (problem+json with a stable `code`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/verifications/{id}/resend": {
+      "post": {
+        "operationId": "resendVerification",
+        "summary": "Send a new code for a pending verification",
+        "x-retry-safe": false,
+        "tags": [
+          "Verifications"
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "emails:send"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {}
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Success (an idempotent replay of a send returns 200). The payload is wrapped as `{ \"data\": ... }`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Error (problem+json with a stable `code`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/whoami": {
       "get": {
         "operationId": "whoami",

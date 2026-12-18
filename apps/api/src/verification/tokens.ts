@@ -1,0 +1,1 @@
+export const VERIFICATION_PEPPER = Symbol('VERIFICATION_PEPPER');

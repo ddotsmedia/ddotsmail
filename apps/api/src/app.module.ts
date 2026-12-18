@@ -28,6 +28,8 @@ import { EmailsController } from './email/emails.controller.js';
 import { RouteRegistry } from './access/route-registry.js';
 import { OrgsController } from './orgs/orgs.controller.js';
 import { ProjectsController } from './orgs/projects.controller.js';
+import { VerificationsController } from './verification/verification.controller.js';
+import { VERIFICATION_PEPPER } from './verification/tokens.js';
 import { AuthModule, type AuthModuleOptions } from './auth/auth.module.js';
 import { AdminOrgsController, AdminUsersController } from './admin/tenants.controller.js';
 import {
@@ -66,6 +68,7 @@ export class AppModule {
         TemplatesController,
         ApiTemplatesController,
         ApiDomainsController,
+        VerificationsController,
         AdminPlatformController,
         AdminUsersController,
         AdminOrgsController,
@@ -95,6 +98,12 @@ export class AppModule {
             allowHttp: !auth.production,
             resolve: auth.webhookResolver,
           },
+        },
+        {
+          provide: VERIFICATION_PEPPER,
+          useValue: createHmac('sha256', auth.secret)
+            .update('ddotmail/verification-pepper')
+            .digest('hex'),
         },
         { provide: INBOUND_SECRETS, useValue: { resend: auth.resendWebhookSecret } },
         {
