@@ -169,6 +169,13 @@
       "when": 1797349817033,
       "tag": "0023_accepted_unknown_event",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1797558589527,
+      "tag": "0024_email_verifications",
+      "breakpoints": true
     }
   ]
 }

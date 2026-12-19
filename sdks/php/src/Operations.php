@@ -96,16 +96,34 @@ abstract class Operations extends Runtime
         return $this->request('POST', "/templates/{$this->p($templateId)}/versions/{$this->p($version)}/render", [], $body, [], true);
     }
 
+    /** Send a new code for a pending verification */
+    public function resendVerification(string|int $id, array $body): array
+    {
+        return $this->request('POST', "/verifications/{$this->p($id)}/resend", [], $body, [], false);
+    }
+
     /** Send an email (queued; returns 202 with the message id) */
     public function sendEmail(array $body, ?string $idempotencyKey = null): array
     {
         return $this->request('POST', "/emails", [], $body, ['idempotency-key' => $idempotencyKey ?? self::uuid()], true);
     }
 
+    /** Start an email verification (sends a code, and a link if link_url is set) */
+    public function startVerification(array $body): array
+    {
+        return $this->request('POST', "/verifications", [], $body, [], false);
+    }
+
     /** Check the domain’s DNS now */
     public function verifyDomain(string|int $domainId): array
     {
         return $this->request('POST', "/domains/{$this->p($domainId)}/verify", [], null, [], true);
+    }
+
+    /** Check a verification code or token (single use) */
+    public function verifyVerification(array $body): array
+    {
+        return $this->request('POST', "/verifications/verify", [], $body, [], false);
     }
 
     /** Describe the calling API key */
