@@ -318,6 +318,8 @@ export const TENANT_TABLES = [
   'environments',
   'api_keys',
   'audit_logs',
+  'email_verifications',
+  'email_verification_sends',
 ] as const;
 
 /* ---------- Email engine (RLS on organization_id) ---------- */
@@ -881,3 +883,62 @@ export const platformSettings = pgTable('platform_settings', {
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   updatedBy: uuid('updated_by'),
 });
+
+/* ---------- Email verification service (RLS on organization_id) ---------- */
+
+/** One verification attempt-set for an address. Codes and tokens are stored only as keyed hashes. */
+export const emailVerifications = pgTable(
+  'email_verifications',
+  {
+    id: id(),
+    organizationId: uuid('organization_id').notNull(),
+    projectId: uuid('project_id').notNull(),
+    environmentId: uuid('environment_id').notNull(),
+    address: text('address').notNull(),
+    fromAddress: text('from_address').notNull(),
+    appName: text('app_name').notNull(),
+    linkUrl: text('link_url'),
+    codeHash: bytea('code_hash').notNull(),
+    tokenHash: bytea('token_hash').notNull(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    ttlSeconds: integer('ttl_seconds').notNull(),
+    attempts: integer('attempts').notNull().default(0),
+    maxAttempts: integer('max_attempts').notNull().default(5),
+    sendCount: integer('send_count').notNull().default(0),
+    verifiedAt: timestamp('verified_at', { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.organizationId, t.projectId],
+      foreignColumns: [projects.organizationId, projects.id],
+      name: 'email_verifications_org_project_fk',
+    }).onDelete('cascade'),
+    unique('email_verifications_org_id_uq').on(t.organizationId, t.id),
+    index('email_verifications_project_address_idx').on(t.projectId, t.address),
+  ],
+);
+
+/** Append-only log of every verification email requested; drives the per-address and per-key rate limits. */
+export const emailVerificationSends = pgTable(
+  'email_verification_sends',
+  {
+    id: id(),
+    organizationId: uuid('organization_id').notNull(),
+    projectId: uuid('project_id').notNull(),
+    environmentId: uuid('environment_id').notNull(),
+    verificationId: uuid('verification_id').notNull(),
+    apiKeyId: uuid('api_key_id'),
+    address: text('address').notNull(),
+    sentAt: timestamp('sent_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.organizationId, t.verificationId],
+      foreignColumns: [emailVerifications.organizationId, emailVerifications.id],
+      name: 'email_verification_sends_verification_fk',
+    }).onDelete('cascade'),
+    index('email_verification_sends_addr_idx').on(t.projectId, t.address, t.sentAt),
+    index('email_verification_sends_key_idx').on(t.apiKeyId, t.sentAt),
+  ],
+);

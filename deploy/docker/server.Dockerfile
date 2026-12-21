@@ -14,7 +14,10 @@ RUN pnpm install --frozen-lockfile --filter @ddotmail/server... \
  && sh deploy/docker/prune.sh /out
 
 FROM ${NODE_IMAGE} AS runtime
-LABEL project=ddotmail service=server
+ARG GIT_SHA=unknown
+ARG VERSION=dev
+LABEL project=ddotmail service=server org.opencontainers.image.revision=${GIT_SHA} org.opencontainers.image.version=${VERSION}
+ENV DDOTMAIL_REVISION=${GIT_SHA} DDOTMAIL_VERSION=${VERSION}
 ENV NODE_ENV=production
 WORKDIR /app
 # Only the pruned dependency tree: no sources, tests, docs, type declarations or source maps.

@@ -38,10 +38,39 @@ jobs:
               "https://ghcr.io/v2/${{ github.repository_owner }}/ddotmail-$n/manifests/$TAG" || { echo "image ddotmail-$n:$TAG not found"; exit 1; }
           done
       - uses: actions/checkout@v4
+      - name: Read the expected commit and digest from the registry
+        id: expect
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          # All three images must carry the same source commit label; print each registry digest for the run log.
+          shas=""
+          for n in server dashboard docs; do
+            repo=${{ github.repository_owner }}/ddotmail-$n
+            t=$(curl -fsS "https://ghcr.io/token?scope=repository:$repo:pull" | sed -n 's/.*"token":"\([^"]*\)".*/\1/p')
+            hdr=(-H "Authorization: Bearer $t" -H "Accept: application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json")
+            digest=$(curl -fsSI "${hdr[@]}" "https://ghcr.io/v2/$repo/manifests/$TAG" | tr -d '\r' | awk 'tolower($1)=="docker-content-digest:"{print $2}')
+            cfg=$(curl -fsS "${hdr[@]}" "https://ghcr.io/v2/$repo/manifests/$TAG" | jq -r '.config.digest')
+            sha=$(curl -fsSL "${hdr[@]}" "https://ghcr.io/v2/$repo/blobs/$cfg" | jq -r '.config.Labels["org.opencontainers.image.revision"] // ""')
+            echo "ddotmail-$n:$TAG registry digest=$digest commit=${sha:-none}"
+            echo "- ddotmail-$n:$TAG digest \`$digest\` commit \`${sha:-none}\`" >> "$GITHUB_STEP_SUMMARY"
+            [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || { echo "image ddotmail-$n:$TAG has no source commit label: rebuild it with images.yml"; exit 1; }
+            shas="$shas $sha"
+          done
+          [ "$(printf '%s\n' $shas | sort -u | wc -l)" = 1 ] || { echo "the three images were built from different commits"; exit 1; }
+          echo "sha=${shas# }" | cut -d' ' -f1 >> "$GITHUB_OUTPUT"
       - uses: ./.github/actions/vps
         with:
           command: deploy ${{ inputs.tag }}
-          host: ${{ secrets.VPS_HOST }}
-          user: ${{ secrets.VPS_USER }}
-          key: ${{ secrets.VPS_SSH_KEY }}
-          known_hosts: ${{ secrets.VPS_KNOWN_HOSTS }}
+      - name: Verify the running containers match the expected commit
+        env:
+          EXPECTED: ${{ steps.expect.outputs.sha }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          grep -E '^revision ' "$RUNNER_TEMP/vps-output.log" | tee "$RUNNER_TEMP/revisions.txt" || true
+          [ -s "$RUNNER_TEMP/revisions.txt" ] || { echo "no revision lines from the VPS"; exit 1; }
+          if grep -vq "sha=$EXPECTED " "$RUNNER_TEMP/revisions.txt"; then
+            echo "a running container does not carry commit $EXPECTED"; exit 1
+          fi
+          echo "all running DdotsMail containers carry commit $EXPECTED ($TAG)"
+          echo "Deployed $TAG at commit \`$EXPECTED\`" >> "$GITHUB_STEP_SUMMARY"

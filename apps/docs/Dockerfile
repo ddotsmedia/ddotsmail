@@ -10,6 +10,8 @@ COPY . .
 RUN pnpm install --frozen-lockfile --filter @ddotmail/docs... && pnpm --filter @ddotmail/docs build
 
 FROM ${NGINX_IMAGE} AS runtime
-LABEL project=ddotmail service=docs
+ARG GIT_SHA=unknown
+ARG VERSION=dev
+LABEL project=ddotmail service=docs org.opencontainers.image.revision=${GIT_SHA} org.opencontainers.image.version=${VERSION}
 COPY --from=build /repo/apps/docs/dist /usr/share/nginx/html
 EXPOSE 8080

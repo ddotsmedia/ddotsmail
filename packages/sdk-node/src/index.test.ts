@@ -97,4 +97,18 @@ describe('node sdk', () => {
   it('requires an API key', () => {
     expect(() => new DdotMail('')).toThrow();
   });
+
+  it('never retries verification calls (a retry could send a second email)', async () => {
+    const s = scripted([
+      { status: 503, body: {} },
+      { status: 202, body: { data: { id: 'v' } } },
+    ]);
+    await expect(
+      client(s.fetch).verifications.start({ from: 'a@b.dev', to: 'c@d.com' }),
+    ).rejects.toBeInstanceOf(DdotMailError);
+    expect(s.calls).toHaveLength(1);
+    const ok = scripted([{ status: 200, body: { data: { verified: true } } }]);
+    await client(ok.fetch).verifications.verify({ token: 't' });
+    expect(ok.calls[0]!.url).toBe('http://x/v1/verifications/verify');
+  });
 });

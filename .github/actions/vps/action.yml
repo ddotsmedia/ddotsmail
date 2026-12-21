@@ -44,9 +44,10 @@ runs:
         for attempt in 1 2 3 4; do
           status=0
           ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=25 \
-            -o ServerAliveInterval=15 "$VPS_USER@$VPS_HOST" "$COMMAND" || status=$?
+            -o ServerAliveInterval=15 "$VPS_USER@$VPS_HOST" "$COMMAND" > >(tee -a "$RUNNER_TEMP/vps-output.log") 2>&1 || status=$?
           [ "$status" -eq 255 ] || break
           echo "ssh could not connect (attempt $attempt of 4)"; sleep 10
         done
+        sleep 1 # let the output copy finish
         rm -f ~/.ssh/deploy_key
         exit $status

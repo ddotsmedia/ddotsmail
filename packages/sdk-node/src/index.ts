@@ -186,6 +186,44 @@ export class DdotMail {
       ).data,
   };
 
+  /** Email verification (codes and links). Never retried automatically: a retry could send a second email. */
+  readonly verifications = {
+    start: async (input: {
+      from: string;
+      to: string;
+      app_name?: string;
+      link_url?: string;
+      ttl_seconds?: number;
+    }) =>
+      (
+        await this.request<Obj>({
+          method: 'POST',
+          path: '/v1/verifications',
+          body: input,
+          retry: false,
+        })
+      ).data,
+    /** Pass `{ id, code }` for the emailed code or `{ token }` for the link. Rejects with code `invalid_or_expired`. */
+    verify: async (input: { id: string; code: string } | { token: string }) =>
+      (
+        await this.request<Obj>({
+          method: 'POST',
+          path: '/v1/verifications/verify',
+          body: input,
+          retry: false,
+        })
+      ).data,
+    resend: async (id: string) =>
+      (
+        await this.request<Obj>({
+          method: 'POST',
+          path: `/v1/verifications/${enc(id)}/resend`,
+          body: {},
+          retry: false,
+        })
+      ).data,
+  };
+
   readonly usage = {
     get: (q: { from?: string; to?: string; group_by?: 'day' | 'metric' | 'stream' } = {}) =>
       this.request<Obj[]>({ method: 'GET', path: '/v1/usage', query: q, retry: true }),

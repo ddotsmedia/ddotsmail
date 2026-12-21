@@ -133,6 +133,15 @@ class Operations(Runtime):
             retry_safe=True,
         )
 
+    def resend_verification(self, id, body):
+        """Send a new code for a pending verification"""
+        return self._request(
+            "POST",
+            f"/verifications/{self._p(id)}/resend",
+            body=body,
+            retry_safe=False,
+        )
+
     def send_email(self, body, *, idempotency_key=None):
         """Send an email (queued; returns 202 with the message id)"""
         headers = {"idempotency-key": idempotency_key or str(uuid.uuid4())}
@@ -144,12 +153,30 @@ class Operations(Runtime):
             retry_safe=True,
         )
 
+    def start_verification(self, body):
+        """Start an email verification (sends a code, and a link if link_url is set)"""
+        return self._request(
+            "POST",
+            "/verifications",
+            body=body,
+            retry_safe=False,
+        )
+
     def verify_domain(self, domain_id):
         """Check the domain’s DNS now"""
         return self._request(
             "POST",
             f"/domains/{self._p(domain_id)}/verify",
             retry_safe=True,
+        )
+
+    def verify_verification(self, body):
+        """Check a verification code or token (single use)"""
+        return self._request(
+            "POST",
+            "/verifications/verify",
+            body=body,
+            retry_safe=False,
         )
 
     def whoami(self):

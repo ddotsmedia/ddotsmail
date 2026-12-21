@@ -44,6 +44,11 @@ const NAV = [
     'Send email with POST /v1/emails: fields, templates, idempotency keys, scheduling and the 202 response.',
   ],
   [
+    'verification',
+    'Email verification',
+    'Verify your users’ email addresses with DdotsMail: start, verify and resend endpoints, codes and links, expiry, attempt limits and rate limits.',
+  ],
+  [
     'domains',
     'Domains',
     'Verify a sending domain with DdotsMail: the SPF, DKIM and return-path DNS records to add and how re-checks work.',
@@ -192,6 +197,10 @@ const NODE = {
   listEmails: () => 'await mail.emails.list({ limit: 20 });',
   getEmail: () => 'await mail.emails.get(id);',
   listEmailEvents: () => 'await mail.emails.events(id);',
+  startVerification: () =>
+    "await mail.verifications.start({ from: 'Acme <hello@acme.dev>', to: 'user@example.com' });",
+  verifyVerification: () => 'await mail.verifications.verify({ id, code });',
+  resendVerification: () => 'await mail.verifications.resend(id);',
   listDomains: () => 'await mail.domains.list();',
   createDomain: () => "await mail.domains.create('acme.dev');",
   getDomain: () => 'await mail.domains.get(id);',

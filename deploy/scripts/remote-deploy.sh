@@ -73,6 +73,7 @@ if [ "$up_ok" = 1 ] && health; then
   sed "s/^TAG=.*/TAG=$tag/" deploy/.env > "$tmp"
   mv "$tmp" deploy/.env
   echo "deployed $tag, healthy"
+  bash deploy/scripts/revision.sh || true
   exit 0
 fi
 

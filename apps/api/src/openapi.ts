@@ -1,9 +1,16 @@
 import 'reflect-metadata';
 import { z } from 'zod';
-import { API_SCOPES, submitEmailSchema } from '@ddotmail/shared';
+import {
+  API_SCOPES,
+  resendVerificationSchema,
+  startVerificationSchema,
+  submitEmailSchema,
+  verifyVerificationSchema,
+} from '@ddotmail/shared';
 import { scanController, type RouteInfo } from './access/route-registry.js';
 import { ApiDomainsController, createDomain } from './domains/domains.controller.js';
 import { EmailsController } from './email/emails.controller.js';
+import { VerificationsController } from './verification/verification.controller.js';
 import { WhoamiController } from './keys/whoami.controller.js';
 import {
   ApiTemplatesController,
@@ -19,11 +26,15 @@ export const PUBLIC_API_CONTROLLERS = [
   ApiDomainsController,
   ApiTemplatesController,
   ApiUsageController,
+  VerificationsController,
   WhoamiController,
 ] as const;
 
 const BODIES: Record<string, z.ZodType> = {
   'EmailsController.send': submitEmailSchema,
+  'VerificationsController.start': startVerificationSchema,
+  'VerificationsController.verify': verifyVerificationSchema,
+  'VerificationsController.resend': resendVerificationSchema,
   'ApiDomainsController.create': createDomain,
   'ApiTemplatesController.create': createTemplate,
   'ApiTemplatesController.addVersion': versionBody,
@@ -52,6 +63,10 @@ const QUERIES: Record<string, { name: string; description: string; schema: objec
 
 const SUMMARY: Record<string, string> = {
   'EmailsController.send': 'Send an email (queued; returns 202 with the message id)',
+  'VerificationsController.start':
+    'Start an email verification (sends a code, and a link if link_url is set)',
+  'VerificationsController.verify': 'Check a verification code or token (single use)',
+  'VerificationsController.resend': 'Send a new code for a pending verification',
   'EmailsController.list': 'List sent emails, newest first',
   'EmailsController.get': 'Get an email and its recipients',
   'EmailsController.events': 'List an email’s delivery events',
@@ -79,6 +94,9 @@ const RETRY_SAFE_POSTS = new Set([
 
 const OPERATION_IDS: Record<string, string> = {
   'EmailsController.send': 'sendEmail',
+  'VerificationsController.start': 'startVerification',
+  'VerificationsController.verify': 'verifyVerification',
+  'VerificationsController.resend': 'resendVerification',
   'EmailsController.list': 'listEmails',
   'EmailsController.get': 'getEmail',
   'EmailsController.events': 'listEmailEvents',
@@ -122,7 +140,8 @@ export function buildOpenApi(): Record<string, unknown> {
     const id = `${r.controller}.${r.handler}`;
     const method = r.method.toLowerCase();
     const scope = r.rule?.kind === 'apikey' ? r.rule.scope : undefined;
-    const status = r.method === 'POST' && r.handler === 'send' ? '202' : '2XX';
+    const status =
+      r.method === 'POST' && ['send', 'start', 'resend'].includes(r.handler) ? '202' : '2XX';
     const body = BODIES[id];
     (paths[toOpenApiPath(`/${r.path.replace(/^\/?v1\//, '')}`)] ??= {})[method] = {
       operationId: OPERATION_IDS[id] ?? id,
