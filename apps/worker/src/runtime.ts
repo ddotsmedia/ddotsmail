@@ -1,5 +1,6 @@
 import type { Server } from 'node:http';
 import { createBounceMx } from './bounce-mx.js';
+import { writeHeartbeat } from './heartbeat.js';
 import { createDb, createPool, sql, type Db } from '@ddotmail/db';
 import {
   CircuitBreaker,
@@ -75,6 +76,7 @@ export type WorkerConfig = {
     domainsMs?: number;
     usageMs?: number;
     abuseMs?: number;
+    heartbeatMs?: number;
   };
   /** Test hook: replaces the system DNS resolver used for domain re-checks. */
   dnsResolver?: import('@ddotmail/engine').DnsResolver;
@@ -206,8 +208,19 @@ export async function startWorker(c: WorkerConfig): Promise<RunningWorker> {
         .finally(() => (running = false));
     }, ms);
   };
+  const deliveryNames = [
+    ...(direct ? ['direct'] : []),
+    ...(c.provider ? [c.provider.name] : []),
+    ...(!c.provider && c.resendApiKey ? ['resend'] : []),
+    ...(!c.provider && c.ses ? ['ses'] : []),
+    ...(!c.provider && c.sendgridApiKey ? ['sendgrid'] : []),
+    ...(!c.provider && c.smtpRelay ? ['smtp'] : []),
+  ];
+  const beat = () => writeHeartbeat(db, { direct: !!direct, providers: deliveryNames });
+  void beat().catch((e) => console.error('[worker] heartbeat error:', (e as Error).message));
   const post = c.webhookPoster ?? createSafePoster({ allowHttp: !c.production });
   const timers = [
+    every(c.intervals?.heartbeatMs ?? 10_000, beat),
     every(c.intervals?.usageMs ?? 10 * 60_000, () => rollupRecent(db)),
     every(c.intervals?.domainsMs ?? 60_000, () =>
       recheckDueDomains(db, c.dnsResolver ?? systemDnsResolver),
